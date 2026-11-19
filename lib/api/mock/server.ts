@@ -16,7 +16,8 @@ import type {
   Wallet,
   WithdrawRequest,
 } from '../types';
-import { ago, db, dayKey, weekdayIndex, type LedgerEntry, type PackageRow, type WithdrawalRow } from './db';
+import { payInviteRewardOnFirstPurchase } from './auth';
+import { ago, db, dayKey, session, weekdayIndex, type LedgerEntry, type PackageRow, type WithdrawalRow } from './db';
 
 /**
  * Pretend server. Each function follows the money rules of CLAUDE.md §4–§5 the same way the
@@ -280,6 +281,8 @@ export function buyPackage(tier: TierKey, idempotencyKey: string): Promise<Owned
     db.ledger.push({ id: db.nextId('l'), type: 'PACKAGE_PURCHASE', amount: -item.price, at: now, tier, refId: row.id });
     db.packages.push(row);
     notify({ kind: 'packageActive', values: {}, tier });
+    // First package of an invited member pays the inviter $0.05, in this same step (CLAUDE.md §4.5.1).
+    if (session.current) payInviteRewardOnFirstPurchase(session.current, tier);
     return toPackage(row);
   });
 }

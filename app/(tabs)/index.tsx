@@ -3,6 +3,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { DollarSign, Hexagon, UserCheck, UserPlus } from 'lucide-react-native';
 
+import { EmailBanner } from '@/components/auth/EmailBanner';
 import { BalanceCard } from '@/components/home/BalanceCard';
 import { DailyRewardCard } from '@/components/home/DailyRewardCard';
 import { HomeHeader } from '@/components/home/HomeHeader';
@@ -45,6 +46,8 @@ function HomeBody({ d, config }: { d: Home; config: Config }) {
         unread={d.unreadNotifications}
         onNotifications={() => router.push('/notifications')}
       />
+
+      <EmailBanner />
 
       <BalanceCard
         available={formatUsd(d.wallet.available)}

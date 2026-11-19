@@ -126,6 +126,7 @@ function WithdrawBody({ available, config, profile }: { available: bigint; confi
       <View className="flex-1 gap-4 px-4 pt-3">
         <BackHeader title={s.withdraw.title} />
         <NoticeBox tone="warning" title={s.withdraw.emailTitle} body={s.withdraw.emailBody} />
+        <Button label={s.auth.confirmButton} fullWidth onPress={() => router.push('/confirm-email')} />
       </View>
     );
   }

@@ -1,0 +1,228 @@
+import { ApiError } from '../errors';
+import type { Inviter, Session, SignUpRequest } from '../types';
+import { seed, session, type Db } from './db';
+
+/**
+ * Pretend accounts server (CLAUDE.md §4.1): email + password only, one account per email.
+ * Everything lives in memory and is gone after an app reload (the demo accounts come back).
+ * The real API hashes passwords with argon2 and emails the codes; here the code is only
+ * printed in the Expo log (development only) so the flow can be tried.
+ */
+
+const CODE_MINUTES = 15;
+const MAX_TRIES = 5;
+const RESEND_SECONDS = 60;
+
+type Code = { code: string; expires: number; tries: number; sentAt: number };
+
+type Account = {
+  id: string;
+  email: string;
+  /** Mock only. The real server stores an argon2 hash and never the password itself. */
+  password: string;
+  inviteCode: string;
+  /** Set once at sign-up from the invite link; never changed (CLAUDE.md §4.1). */
+  inviterId?: string;
+  data: Db;
+  sessions: Set<string>;
+  emailCode?: Code;
+  resetCode?: Code;
+};
+
+const accounts: Account[] = [];
+let nextAccount = 0;
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const delay = () => sleep(300 + Math.floor(Math.random() * 300));
+const normalEmail = (email: string) => email.trim().toLowerCase();
+const randomToken = () => `${Date.now().toString(36)}.${Math.random().toString(36).slice(2)}${Math.random().toString(36).slice(2)}`;
+const sixDigits = () => String(Math.floor(100000 + Math.random() * 900000));
+
+function initialsOf(name: string) {
+  const parts = name.trim().split(/\s+/);
+  return ((parts[0]?.[0] ?? '') + (parts.length > 1 ? parts[parts.length - 1][0] : '')).toUpperCase();
+}
+
+function inviteCodeOf(name: string) {
+  const base = name.replace(/[^a-z]/gi, '').slice(0, 5).toUpperCase() || 'RP';
+  let code: string;
+  do code = `${base}${Math.floor(10 + Math.random() * 90)}`;
+  while (accounts.some((a) => a.inviteCode === code));
+  return code;
+}
+
+function addAccount(email: string, password: string, data: Db, inviteCode: string, inviterId?: string): Account {
+  const account: Account = { id: `u${++nextAccount}`, email: normalEmail(email), password, inviteCode, inviterId, data, sessions: new Set() };
+  accounts.push(account);
+  return account;
+}
+
+// Made-up demo accounts on a reserved test domain — not real people.
+addAccount('maxamed@roonpay.example', 'Demo1234', seed(), 'MAXAMED1');
+addAccount('ahmed@roonpay.example', 'Demo1234', seed({ name: 'Ahmed Cali', initials: 'AC', email: 'ahmed@roonpay.example' }), 'AHMED7');
+accounts[1].data.profile.emailConfirmed = true;
+
+function newSession(account: Account): Session {
+  const token = randomToken();
+  account.sessions.add(token);
+  return { token };
+}
+
+const byToken = (token: string) => accounts.find((a) => a.sessions.has(token));
+let activeToken: string | null = null;
+
+/** Called by the app whenever its saved session changes; picks whose data the server functions see. */
+export function setActiveSession(token: string | null) {
+  activeToken = token;
+  session.current = token ? (byToken(token)?.data ?? null) : null;
+}
+
+function current(): Account {
+  const account = activeToken ? byToken(activeToken) : undefined;
+  if (!account) throw new ApiError('UNAUTHENTICATED', 'Please log in again');
+  return account;
+}
+
+/** Development only: stands in for the email the real server sends. Never runs in a release build. */
+function pretendEmail(to: string, what: string, code: string) {
+  if (__DEV__) console.log(`[pretend email] to ${to}: your Ronpay ${what} code is ${code}`);
+}
+
+function issueCode(email: string, what: string): Code {
+  const code: Code = { code: sixDigits(), expires: Date.now() + CODE_MINUTES * 60_000, tries: 0, sentAt: Date.now() };
+  pretendEmail(email, what, code.code);
+  return code;
+}
+
+/** Checks a code; wrong tries count, and after 5 the code is cancelled. */
+function checkCode(code: Code | undefined, typed: string) {
+  if (!code) throw new ApiError('INVALID_CODE', 'Ask for a new code');
+  if (Date.now() > code.expires) throw new ApiError('CODE_EXPIRED', 'This code has expired');
+  if (code.tries >= MAX_TRIES) throw new ApiError('TOO_MANY_TRIES', 'Too many wrong tries');
+  if (typed !== code.code) {
+    code.tries += 1;
+    if (code.tries >= MAX_TRIES) throw new ApiError('TOO_MANY_TRIES', 'Too many wrong tries');
+    throw new ApiError('INVALID_CODE', 'Wrong code', { left: MAX_TRIES - code.tries });
+  }
+}
+
+// ---------- Auth endpoints ----------
+
+export async function getInviter(code: string): Promise<Inviter> {
+  await delay();
+  const a = accounts.find((x) => x.inviteCode === code.trim().toUpperCase());
+  if (!a) throw new ApiError('NOT_FOUND', 'Invite link not found');
+  return { name: a.data.profile.name, initials: a.data.profile.initials };
+}
+
+export async function signUp(req: SignUpRequest): Promise<Session> {
+  await delay();
+  const email = normalEmail(req.email);
+  if (accounts.some((a) => a.email === email)) throw new ApiError('EMAIL_TAKEN', 'This email is already registered');
+  const name = req.name.trim().replace(/\s+/g, ' ');
+  const inviter = req.inviteCode ? accounts.find((a) => a.inviteCode === req.inviteCode?.toUpperCase()) : undefined;
+  const data = seed({ name, initials: initialsOf(name), email });
+  const account = addAccount(email, req.password, data, inviteCodeOf(name), inviter?.id);
+  // The inviter sees the new member in their team right away; the $0.05 comes with the first package.
+  inviter?.data.team.unshift({ id: account.id, name, initials: initialsOf(name), joinedAt: new Date(), reward: 0n });
+  account.emailCode = issueCode(email, 'email confirmation');
+  return newSession(account);
+}
+
+export async function logIn(email: string, password: string): Promise<Session> {
+  await delay();
+  const account = accounts.find((a) => a.email === normalEmail(email));
+  // Same answer for an unknown email and a wrong password, so nobody can test which emails exist.
+  if (!account || account.password !== password) throw new ApiError('INVALID_CREDENTIALS', 'Email or password is incorrect');
+  return newSession(account);
+}
+
+/** Is this saved session still valid? (After an app reload the pretend server forgets new accounts.) */
+export async function checkSession(token: string): Promise<boolean> {
+  await sleep(150);
+  return Boolean(byToken(token));
+}
+
+export async function logOut(token: string): Promise<void> {
+  await sleep(150);
+  byToken(token)?.sessions.delete(token);
+}
+
+export async function logOutAll(): Promise<void> {
+  await delay();
+  current().sessions.clear();
+}
+
+/** Always "succeeds", so the screen can't reveal whether an email is registered. */
+export async function requestPasswordReset(email: string): Promise<void> {
+  await delay();
+  const account = accounts.find((a) => a.email === normalEmail(email));
+  if (!account) return;
+  if (account.resetCode && Date.now() - account.resetCode.sentAt < RESEND_SECONDS * 1000) return;
+  account.resetCode = issueCode(account.email, 'password reset');
+}
+
+export async function resetPassword(email: string, code: string, password: string): Promise<void> {
+  await delay();
+  const account = accounts.find((a) => a.email === normalEmail(email));
+  if (!account) throw new ApiError('INVALID_CODE', 'Wrong code');
+  checkCode(account.resetCode, code);
+  account.password = password;
+  account.resetCode = undefined;
+  // After a reset the member is logged out on all devices (CLAUDE.md §4.1).
+  account.sessions.clear();
+}
+
+export async function sendEmailCode(): Promise<void> {
+  await delay();
+  const account = current();
+  if (account.data.profile.emailConfirmed) return;
+  const last = account.emailCode;
+  if (last && Date.now() - last.sentAt < RESEND_SECONDS * 1000) {
+    throw new ApiError('RATE_LIMITED', 'Wait before asking for a new code', {
+      seconds: Math.ceil(RESEND_SECONDS - (Date.now() - last.sentAt) / 1000),
+    });
+  }
+  account.emailCode = issueCode(account.email, 'email confirmation');
+}
+
+export async function confirmEmail(code: string): Promise<void> {
+  await delay();
+  const account = current();
+  if (account.data.profile.emailConfirmed) return;
+  checkCode(account.emailCode, code);
+  account.data.profile.emailConfirmed = true;
+  account.emailCode = undefined;
+}
+
+export async function getMyInviteCode(): Promise<string> {
+  await sleep(100);
+  return current().inviteCode;
+}
+
+/**
+ * Invite reward (CLAUDE.md §4.5.1): paid to the inviter once, when the invited member buys
+ * their first package. Called by the purchase in the same step as the purchase itself.
+ */
+export function payInviteRewardOnFirstPurchase(buyer: Db, tier: Db['packages'][number]['tier']) {
+  const account = accounts.find((a) => a.data === buyer);
+  if (!account?.inviterId || buyer.packages.length !== 1) return;
+  const inviter = accounts.find((a) => a.id === account.inviterId);
+  if (!inviter) return;
+  const reward = inviter.data.settings.inviteReward;
+  const row = inviter.data.team.find((m) => m.id === account.id);
+  if (row) {
+    row.tier = tier;
+    row.reward = reward;
+  }
+  const firstName = buyer.profile.name.split(' ')[0];
+  inviter.data.ledger.push({ id: inviter.data.nextId('l'), type: 'REFERRAL_REWARD', amount: reward, at: new Date(), name: firstName });
+  inviter.data.notifications.unshift({
+    id: inviter.data.nextId('n'),
+    kind: 'inviteReward',
+    values: { name: firstName },
+    amount: reward,
+    at: new Date(),
+    unread: true,
+  });
+}

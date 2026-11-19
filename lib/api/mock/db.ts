@@ -1,4 +1,6 @@
 import { usd } from '@/lib/money';
+
+import { ApiError } from '../errors';
 import type { TierKey } from '@/lib/theme';
 
 import type { CatalogItem, DepositAccounts, Leader, NotificationKind, Settings } from '../types';
@@ -128,11 +130,16 @@ const leaders: Omit<Leader, 'earned'>[] = [
   { rank: 9, name: 'Mustafe Siciid', initials: 'MS', tier: 'silver', invites: 11 },
 ];
 
-function seed() {
+/** A new member: empty wallet, no packages, email not confirmed yet. */
+export type NewProfile = { name: string; initials: string; email: string };
+
+/** Builds one member's data. No profile = the demo member with the sample history. */
+export function seed(newMember?: NewProfile) {
+  const demo = !newMember;
   let n = 0;
   const id = (p: string) => `${p}${++n}`;
 
-  const packages: PackageRow[] = [
+  const packages: PackageRow[] = !demo ? [] : [
     {
       id: 'p1',
       tier: 'silver',
@@ -169,20 +176,20 @@ function seed() {
     },
   ];
 
-  const team: TeamRow[] = [
+  const team: TeamRow[] = !demo ? [] : [
     { id: 'm1', name: 'Sahra Maxamuud', initials: 'SM', tier: 'gold', joinedAt: ago(2, 14, 30), reward: settings.inviteReward },
     { id: 'm2', name: 'Farhan Cumar', initials: 'FC', tier: 'silver', joinedAt: ago(13, 15, 0), reward: settings.inviteReward },
     { id: 'm3', name: 'Ahmed Cali', initials: 'AC', tier: 'bronze', joinedAt: ago(15, 11, 0), reward: settings.inviteReward },
     { id: 'm4', name: 'Layla Xasan', initials: 'LX', joinedAt: ago(1, 20, 10), reward: 0n },
   ];
 
-  const deposits: DepositRow[] = [
+  const deposits: DepositRow[] = !demo ? [] : [
     { id: 'd1', method: 'mobile:evc', methodName: 'EVC Plus', amount: usd(5), payer: '061 000 0000', reference: 'EV11A2', status: 'APPROVED', at: ago(27, 18, 0) },
     { id: 'd2', method: 'mobile:zaad', methodName: 'Zaad', amount: usd(25), payer: '063 000 0000', reference: 'ZD55P0', status: 'APPROVED', at: ago(20, 9, 0) },
     { id: 'd3', method: 'mobile:evc', methodName: 'EVC Plus', amount: usd(5), payer: '061 000 0000', reference: 'EV82K1', status: 'PENDING', at: ago(0, 11, 5) },
   ];
 
-  const withdrawals: WithdrawalRow[] = [
+  const withdrawals: WithdrawalRow[] = !demo ? [] : [
     { id: 'w1', method: 'Zaad', number: '063 ••• 7781', amount: usd(10), status: 'PAID', payoutRef: 'TX123', at: ago(12, 16, 40) },
     // Chosen so the ledger adds up to the brief's sample balance of $12.30 (plus any daily rewards this week).
     { id: 'w2', method: 'Zaad', number: '063 ••• 7781', amount: 422500n, status: 'PAID', payoutRef: 'TX131', at: ago(7, 12, 0) },
@@ -204,13 +211,13 @@ function seed() {
   const dailyAmount = (weeklyTotal * 2n + 7n) / 14n; // ÷ 7, rounded to 4 decimals → 143 ($0.0143)
   const today = weekdayIndex(new Date());
   const dailyClaims: string[] = [];
-  for (let i = 0; i < today; i++) {
+  for (let i = 0; demo && i < today; i++) {
     const at = ago(today - i, 8, 15);
     dailyClaims.push(dayKey(at));
     add({ type: 'DAILY_REWARD', amount: dailyAmount, at, day: i + 1 });
   }
 
-  const notifications: NotificationRow[] = [
+  const notifications: NotificationRow[] = !demo ? [] : [
     { id: 'n1', kind: 'inviteReward', values: { name: 'Sahra' }, amount: settings.inviteReward, at: ago(2, 14, 30), unread: true },
     { id: 'n2', kind: 'dailyReady', values: {}, amount: dailyAmount, at: ago(0, 9, 0), unread: true },
     { id: 'n3', kind: 'slotsLow', values: { count: 2 }, tier: 'gold', at: ago(5, 14, 31), unread: false },
@@ -226,17 +233,19 @@ function seed() {
     withdraw: { minimum: usd(10), dailyLimit: usd(200) },
     weeklyTotal,
     dailyAmount,
-    profile: {
-      name: 'Maxamed Yaxaye',
-      initials: 'MY',
-      // Made-up address on a reserved test domain — not a real person.
-      email: 'maxamed@roonpay.example',
-      emailConfirmed: true,
-      withdrawMethod: 'Zaad',
-      withdrawNumber: '063 412 7781',
-      /** Mock only: the real PIN is checked by the server and never stored in the app. */
-      pin: '1234',
-    },
+    profile: newMember
+      ? { ...newMember, emailConfirmed: false, withdrawMethod: 'Zaad', withdrawNumber: '—', pin: '1234' }
+      : {
+          name: 'Maxamed Yaxaye',
+          initials: 'MY',
+          // Made-up address on a reserved test domain — not a real person.
+          email: 'maxamed@roonpay.example',
+          emailConfirmed: true,
+          withdrawMethod: 'Zaad',
+          withdrawNumber: '063 412 7781',
+          /** Mock only: the real PIN is checked by the server and never stored in the app. Every test account uses 1234. */
+          pin: '1234',
+        },
     ledger,
     deposits,
     withdrawals,
@@ -252,4 +261,17 @@ function seed() {
 }
 
 export type Db = ReturnType<typeof seed>;
-export const db: Db = seed();
+
+/** The data of the member who is logged in (set by ./auth from the session token). */
+export const session: { current: Db | null } = { current: null };
+
+/**
+ * `db.x` always means "x of the logged-in member", so the server functions stay simple.
+ * Without a session every call fails with UNAUTHENTICATED, like the real API would.
+ */
+export const db = new Proxy({} as Db, {
+  get(_target, key) {
+    if (!session.current) throw new ApiError('UNAUTHENTICATED', 'Please log in again');
+    return session.current[key as keyof Db];
+  },
+});

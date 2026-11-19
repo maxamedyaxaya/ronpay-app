@@ -159,3 +159,11 @@ export type DepositRequest = {
 };
 
 export type WithdrawRequest = { amount: bigint; pin: string };
+
+export type SignUpRequest = { name: string; email: string; password: string; inviteCode?: string };
+
+/** What the app keeps (in expo-secure-store) after logging in. The real API adds a refresh token. */
+export type Session = { token: string };
+
+/** Who invited a new member, shown on Create account. */
+export type Inviter = { name: string; initials: string };

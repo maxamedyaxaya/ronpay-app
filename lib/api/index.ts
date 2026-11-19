@@ -1,3 +1,4 @@
+import * as mockAuth from './mock/auth';
 import * as mock from './mock/server';
 
 /**
@@ -26,6 +27,23 @@ export const api = {
   submitDeposit: mock.submitDeposit,
   requestWithdrawal: mock.requestWithdrawal,
   claimDaily: mock.claimDaily,
+};
+
+/** Accounts and sessions (CLAUDE.md §4.1). */
+export const authApi = {
+  /** Tells the API which saved session to use for every call. */
+  setSession: mockAuth.setActiveSession,
+  checkSession: mockAuth.checkSession,
+  getInviter: mockAuth.getInviter,
+  signUp: mockAuth.signUp,
+  logIn: mockAuth.logIn,
+  logOut: mockAuth.logOut,
+  logOutAll: mockAuth.logOutAll,
+  requestPasswordReset: mockAuth.requestPasswordReset,
+  resetPassword: mockAuth.resetPassword,
+  sendEmailCode: mockAuth.sendEmailCode,
+  confirmEmail: mockAuth.confirmEmail,
+  getMyInviteCode: mockAuth.getMyInviteCode,
 };
 
 export * from './errors';

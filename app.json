@@ -42,7 +42,8 @@
           "photosPermission": "Ronpay uses your photos only to attach a payment receipt to a deposit.",
           "cameraPermission": false
         }
-      ]
+      ],
+      "expo-secure-store"
     ]
   }
 }

@@ -3,7 +3,10 @@ import { Image, Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LogOut } from 'lucide-react-native';
 
+import { EmailBanner } from '@/components/auth/EmailBanner';
 import { ListGroup, ListRow, ToggleRow } from '@/components/ui';
+import { authApi } from '@/lib/api';
+import { useAuth } from '@/lib/auth';
 import { useStrings } from '@/lib/i18n';
 import { useProfile } from '@/lib/api/hooks';
 import { colors } from '@/lib/theme';
@@ -16,6 +19,18 @@ export default function ProfileScreen() {
   const p = useProfile().data;
   const [push, setPush] = useState(true);
   const [nickname, setNickname] = useState(false);
+  const signOut = useAuth((a) => a.signOut);
+  const [busy, setBusy] = useState(false);
+
+  // Ends every session of this member (all phones), then this one.
+  async function logOutAll() {
+    setBusy(true);
+    try {
+      await authApi.logOutAll();
+    } finally {
+      await signOut();
+    }
+  }
 
   return (
     <SafeAreaView className="flex-1 bg-bg" edges={['top']}>
@@ -30,11 +45,13 @@ export default function ProfileScreen() {
           </View>
         </View>
 
+        <EmailBanner />
+
         <ListGroup title={s.profile.accountSecurity}>
           <ListRow title={s.profile.personalDetails} onPress={() => undefined} />
           <ListRow title={s.profile.withdrawalNumber} subtitle={p ? `${p.withdrawMethod} · ${p.withdrawNumber}` : undefined} onPress={() => undefined} />
           <ListRow title={s.profile.pin} subtitle={s.profile.pinSub} onPress={() => undefined} />
-          <ListRow title={s.profile.logoutAll} onPress={() => undefined} divider={false} />
+          <ListRow title={s.profile.logoutAll} onPress={busy ? undefined : () => void logOutAll()} divider={false} />
         </ListGroup>
 
         <ListGroup title={s.profile.preferences}>
@@ -73,6 +90,11 @@ export default function ProfileScreen() {
 
         <Pressable
           accessibilityRole="button"
+          disabled={busy}
+          onPress={() => {
+            setBusy(true);
+            void signOut();
+          }}
           className="min-h-touch flex-row items-center justify-center gap-2 rounded-2xl border border-danger/30 bg-danger/10 py-3.5 active:opacity-80"
         >
           <LogOut size={17} color={colors.danger} />

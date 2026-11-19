@@ -1,4 +1,5 @@
-import { en, format } from '@/i18n';
+import { format } from '@/lib/format';
+import { MONTHS_SHORT } from '@/lib/labels';
 
 /** Date display helpers. The API sends ISO strings; screens show short English labels. */
 
@@ -15,7 +16,7 @@ export const timeOf = (isoText: string) => {
 /** "5 Nov" */
 export const shortDate = (isoText: string) => {
   const d = new Date(isoText);
-  return `${d.getDate()} ${en.monthsShort[d.getMonth()]}`;
+  return `${d.getDate()} ${MONTHS_SHORT[d.getMonth()]}`;
 };
 
 export const isToday = (isoText: string) => sameDay(new Date(isoText), new Date());
@@ -24,9 +25,9 @@ export const isToday = (isoText: string) => sameDay(new Date(isoText), new Date(
 export function relativeDate(isoText: string): string {
   const d = new Date(isoText);
   const now = new Date();
-  if (sameDay(d, now)) return format(en.activity.today, { time: timeOf(isoText) });
+  if (sameDay(d, now)) return format('Today, {time}', { time: timeOf(isoText) });
   const y = new Date(now);
   y.setDate(now.getDate() - 1);
-  if (sameDay(d, y)) return en.activity.yesterday;
+  if (sameDay(d, y)) return 'Yesterday';
   return shortDate(isoText);
 }

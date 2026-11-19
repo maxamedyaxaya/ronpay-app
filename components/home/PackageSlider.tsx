@@ -4,9 +4,10 @@ import { Plus } from 'lucide-react-native';
 
 import { PackageCard, ownedCardHeight } from '@/components/ui';
 import { cn } from '@/lib/cn';
-import { format, useStrings } from '@/lib/i18n';
 import { formatUsd, percentOf } from '@/lib/money';
 import { colors, type TierKey } from '@/lib/theme';
+import { format } from '@/lib/format';
+import { TIER_NAMES } from '@/lib/labels';
 
 export type OwnedPackage = {
   id: string;
@@ -32,7 +33,6 @@ const SIDE = 16;
 
 /** Swipe between owned packages; the last card buys another one. */
 export function PackageSlider({ packages, rewardPercent, onBuyAnother, onOpen }: PackageSliderProps) {
-  const s = useStrings();
   const { width: screen } = useWindowDimensions();
   const cardWidth = Math.round((screen - SIDE * 2) * 0.82);
   const cardHeight = ownedCardHeight(cardWidth);
@@ -59,21 +59,21 @@ export function PackageSlider({ packages, rewardPercent, onBuyAnother, onOpen }:
               variant="owned"
               width={cardWidth}
               tier={p.tier}
-              name={s.tiers[p.tier]}
+              name={TIER_NAMES[p.tier]}
               price={formatUsd(p.price, { whole: true })}
-              priceLabel={s.home.priceLabel}
-              reward={{ label: s.home.perReferralLabel, value: formatUsd(perReferral) }}
-              maxTotal={{ label: s.home.maxTotalLabel, value: formatUsd(perReferral * BigInt(p.slotsTotal)) }}
-              activeLabel={s.status.active}
+              priceLabel="Price"
+              reward={{ label: 'Per referral', value: formatUsd(perReferral) }}
+              maxTotal={{ label: 'Up to', value: formatUsd(perReferral * BigInt(p.slotsTotal)) }}
+              activeLabel="Active"
               onPress={onOpen ? () => onOpen(p.id) : undefined}
               slots={{
                 used: p.slotsUsed,
                 total: p.slotsTotal,
-                label: s.home.slotsLabel,
+                label: 'Package link slots',
                 status:
                   p.slotsUsed >= p.slotsTotal
-                    ? s.home.slotsFull
-                    : format(s.home.slotsLeft, { count: p.slotsTotal - p.slotsUsed }),
+                    ? 'Full'
+                    : format('{count} left', { count: p.slotsTotal - p.slotsUsed }),
               }}
             />
           );
@@ -81,7 +81,7 @@ export function PackageSlider({ packages, rewardPercent, onBuyAnother, onOpen }:
         <Pressable
           onPress={onBuyAnother}
           accessibilityRole="button"
-          accessibilityLabel={s.home.buyAnother}
+          accessibilityLabel="Buy another package"
           // Same runtime size as the package cards.
           style={{ width: cardWidth, height: cardHeight }}
           className="items-center justify-center gap-2 rounded-3xl border border-dashed border-border bg-surface/50 active:opacity-80"
@@ -89,8 +89,8 @@ export function PackageSlider({ packages, rewardPercent, onBuyAnother, onOpen }:
           <View className="h-11 w-11 items-center justify-center rounded-2xl bg-primary/20">
             <Plus size={22} color={colors.blue} />
           </View>
-          <Text className="font-sans-bold text-[15px] text-ink">{s.home.buyAnother}</Text>
-          <Text className="font-sans text-xs text-muted">{s.home.buyAnotherBody}</Text>
+          <Text className="font-sans-bold text-[15px] text-ink">Buy another package</Text>
+          <Text className="font-sans text-xs text-muted">Own several packages at once.</Text>
         </Pressable>
       </ScrollView>
 

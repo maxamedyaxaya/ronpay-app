@@ -3,8 +3,9 @@ import { Gift } from 'lucide-react-native';
 
 import { Button, HexBadge } from '@/components/ui';
 import { cn } from '@/lib/cn';
-import { format, useStrings } from '@/lib/i18n';
 import { colors } from '@/lib/theme';
+import { format } from '@/lib/format';
+import { DAYS_SHORT } from '@/lib/labels';
 
 export type DailyRewardCardProps = {
   weeklyTotal: string;
@@ -30,8 +31,7 @@ export function DailyRewardCard({
   claiming,
   onClaim,
 }: DailyRewardCardProps) {
-  const s = useStrings();
-  const days = Object.values(s.daysShort);
+  const days = DAYS_SHORT;
 
   return (
     <View className="rounded-3xl border border-border bg-surface p-4">
@@ -40,10 +40,10 @@ export function DailyRewardCard({
           <Gift size={20} color={colors.gold} />
         </View>
         <View className="flex-1">
-          <Text className="font-sans-bold text-[17px] text-ink">{s.home.dailyReward}</Text>
-          <Text className="font-sans text-[13px] text-muted">{format(s.home.weeklyReward, { amount: weeklyTotal })}</Text>
+          <Text className="font-sans-bold text-[17px] text-ink">Daily reward</Text>
+          <Text className="font-sans text-[13px] text-muted">{format('This week’s reward · {amount}', { amount: weeklyTotal })}</Text>
         </View>
-        <Text className="font-sans-bold text-sm text-ink">{format(s.home.dayOf, { day: todayIndex + 1 })}</Text>
+        <Text className="font-sans-bold text-sm text-ink">{format('Day {day} / 7', { day: todayIndex + 1 })}</Text>
       </View>
 
       <View className="mt-4 flex-row justify-between px-1">
@@ -67,7 +67,7 @@ export function DailyRewardCard({
       </View>
 
       <Button
-        label={claimedToday ? s.home.claimed : canClaim ? format(s.home.claim, { amount: dailyAmount }) : s.home.claimNeedsPackage}
+        label={claimedToday ? 'Claimed today · come back tomorrow' : canClaim ? format('Claim today’s reward · {amount}', { amount: dailyAmount }) : 'Buy a package to claim daily rewards'}
         variant="gold"
         disabled={claimedToday || !canClaim}
         loading={claiming}

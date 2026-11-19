@@ -7,7 +7,6 @@ import { EmailBanner } from '@/components/auth/EmailBanner';
 import { ListGroup, ListRow, ToggleRow } from '@/components/ui';
 import { authApi } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
-import { useStrings } from '@/lib/i18n';
 import { useProfile } from '@/lib/api/hooks';
 import { colors } from '@/lib/theme';
 import whatsappLogo from '@/assets/whatsapp.png';
@@ -15,7 +14,6 @@ import whatsappLogo from '@/assets/whatsapp.png';
 // Design reference: docs/RoonPay-UI-Design-v1.1.pdf, page 14 (right).
 // Rows without a screen yet have no onPress; they get wired up as those screens are built.
 export default function ProfileScreen() {
-  const s = useStrings();
   const p = useProfile().data;
   const [push, setPush] = useState(true);
   const [nickname, setNickname] = useState(false);
@@ -47,29 +45,29 @@ export default function ProfileScreen() {
 
         <EmailBanner />
 
-        <ListGroup title={s.profile.accountSecurity}>
-          <ListRow title={s.profile.personalDetails} onPress={() => undefined} />
-          <ListRow title={s.profile.withdrawalNumber} subtitle={p ? `${p.withdrawMethod} · ${p.withdrawNumber}` : undefined} onPress={() => undefined} />
-          <ListRow title={s.profile.pin} subtitle={s.profile.pinSub} onPress={() => undefined} />
-          <ListRow title={s.profile.logoutAll} onPress={busy ? undefined : () => void logOutAll()} divider={false} />
+        <ListGroup title="Account & security">
+          <ListRow title="Personal details" onPress={() => undefined} />
+          <ListRow title="Withdrawal number" subtitle={p ? `${p.withdrawMethod} · ${p.withdrawNumber}` : undefined} onPress={() => undefined} />
+          <ListRow title="Transaction PIN" subtitle="Asked before every withdrawal" onPress={() => undefined} />
+          <ListRow title="Log out of all devices" onPress={busy ? undefined : () => void logOutAll()} divider={false} />
         </ListGroup>
 
-        <ListGroup title={s.profile.preferences}>
-          <ToggleRow title={s.profile.push} subtitle={s.profile.pushSub} value={push} onValueChange={setPush} />
+        <ListGroup title="Preferences">
+          <ToggleRow title="Push notifications" subtitle="Money events always notify" value={push} onValueChange={setPush} />
           <ToggleRow
-            title={s.profile.nickname}
-            subtitle={s.profile.nicknameSub}
+            title="Use nickname on leaderboard"
+            subtitle="Hide your real name"
             value={nickname}
             onValueChange={setNickname}
             divider={false}
           />
         </ListGroup>
 
-        <ListGroup title={s.profile.help}>
-          <ListRow title={s.profile.supportChat} onPress={() => undefined} />
-          <ListRow title={s.profile.whatsappSupport} onPress={() => undefined} />
-          <ListRow title={s.profile.reportProblem} onPress={() => undefined} />
-          <ListRow title={s.profile.legal} onPress={() => undefined} divider={false} />
+        <ListGroup title="Help">
+          <ListRow title="Support chat" onPress={() => undefined} />
+          <ListRow title="WhatsApp support" onPress={() => undefined} />
+          <ListRow title="Report a payment problem" onPress={() => undefined} />
+          <ListRow title="FAQ, Terms & Privacy" onPress={() => undefined} divider={false} />
         </ListGroup>
 
         {/* WhatsApp logo from the asset the owner supplied (CLAUDE.md §7: never redraw it). */}
@@ -78,12 +76,12 @@ export default function ProfileScreen() {
             <Image source={whatsappLogo} className="h-6 w-6" resizeMode="contain" accessibilityIgnoresInvertColors />
           </View>
           <View className="flex-1">
-            <Text className="font-sans-bold text-[15px] text-ink">{s.profile.groupTitle}</Text>
-            <Text className="font-sans text-xs text-muted">{s.profile.groupBody}</Text>
+            <Text className="font-sans-bold text-[15px] text-ink">Join the WhatsApp group</Text>
+            <Text className="font-sans text-xs text-muted">News, tips and help from the Ronpay team</Text>
           </View>
-          <Pressable accessibilityRole="button" accessibilityLabel={s.profile.groupTitle} className="min-h-touch justify-center">
+          <Pressable accessibilityRole="button" accessibilityLabel="Join the WhatsApp group" className="min-h-touch justify-center">
             <View className="rounded-xl bg-success px-4 py-2">
-              <Text className="font-sans-bold text-[13px] text-bg">{s.profile.join}</Text>
+              <Text className="font-sans-bold text-[13px] text-bg">Join</Text>
             </View>
           </Pressable>
         </View>
@@ -98,7 +96,7 @@ export default function ProfileScreen() {
           className="min-h-touch flex-row items-center justify-center gap-2 rounded-2xl border border-danger/30 bg-danger/10 py-3.5 active:opacity-80"
         >
           <LogOut size={17} color={colors.danger} />
-          <Text className="font-sans-bold text-[15px] text-danger">{s.profile.logout}</Text>
+          <Text className="font-sans-bold text-[15px] text-danger">Log out</Text>
         </Pressable>
       </ScrollView>
     </SafeAreaView>

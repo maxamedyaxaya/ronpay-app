@@ -9,15 +9,14 @@ import { AuthTitle } from '@/components/auth/AuthParts';
 import { CodeInput, codeErrorText } from '@/components/auth/CodeInput';
 import { BackHeader, Button, Input, NoticeBox } from '@/components/ui';
 import { authApi, isApiError } from '@/lib/api';
-import { format, useStrings } from '@/lib/i18n';
 import { emailSchema, fieldErrors, resetSchema } from '@/lib/validation';
+import { format } from '@/lib/format';
 
 /**
  * Forgot password (CLAUDE.md §4.1): email → 6-digit code + new password.
  * Step 1 always shows the same message, so nobody can learn which emails are registered.
  */
 export default function ForgotPasswordScreen() {
-  const s = useStrings();
   const router = useRouter();
   const params = useLocalSearchParams<{ email?: string }>();
 
@@ -36,7 +35,7 @@ export default function ForgotPasswordScreen() {
     mutationFn: (v: { code: string; password: string }) => authApi.resetPassword(sentTo ?? '', v.code, v.password),
     onSuccess: () => router.replace({ pathname: '/log-in', params: { reset: '1' } }),
     onError: (e) => {
-      if (isApiError(e)) setErrors({ code: codeErrorText(s, e.code, e.details?.left) });
+      if (isApiError(e)) setErrors({ code: codeErrorText(e.code, e.details?.left) });
     },
   });
 
@@ -59,15 +58,15 @@ export default function ForgotPasswordScreen() {
       <KeyboardAvoidingView className="flex-1" behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView contentContainerClassName="gap-5 px-4 pb-6 pt-3" keyboardShouldPersistTaps="handled">
           <BackHeader title="" />
-          <AuthTitle title={s.auth.forgotTitle} body={s.auth.forgotBody} />
+          <AuthTitle title="Reset your password" body="Enter your email and we will send you a 6-digit code." />
 
           {sentTo === null ? (
             <Input
-              label={s.auth.email}
+              label="Email"
               icon={Mail}
               value={email}
               onChangeText={setEmail}
-              placeholder={s.auth.emailPlaceholder}
+              placeholder="you@example.com"
               keyboardType="email-address"
               autoComplete="email"
               textContentType="emailAddress"
@@ -77,14 +76,14 @@ export default function ForgotPasswordScreen() {
             />
           ) : (
             <View className="gap-4">
-              <NoticeBox tone="info" title={format(s.auth.codeSent, { email: sentTo })} />
+              <NoticeBox tone="info" title={format('If this email is registered, we sent a code to {email}. It is valid for 15 minutes.', { email: sentTo })} />
               <CodeInput value={code} onChange={setCode} error={errors.code} />
               <Input
-                label={s.auth.newPassword}
+                label="New password"
                 icon={Lock}
                 value={password}
                 onChangeText={setPassword}
-                placeholder={s.auth.passwordPlaceholder}
+                placeholder="At least 8 characters"
                 password
                 autoComplete="new-password"
                 textContentType="newPassword"
@@ -93,17 +92,17 @@ export default function ForgotPasswordScreen() {
               />
             </View>
           )}
-          {request.isError ? <NoticeBox tone="danger" title={s.common.errorGeneric} /> : null}
+          {request.isError ? <NoticeBox tone="danger" title="Something went wrong. Please try again." /> : null}
         </ScrollView>
 
         <View className="gap-2 border-t border-border px-4 py-3">
           {sentTo === null ? (
-            <Button label={s.auth.sendCode} fullWidth loading={request.isPending} onPress={sendCode} />
+            <Button label="Send code" fullWidth loading={request.isPending} onPress={sendCode} />
           ) : (
             <>
-              <Button label={s.auth.resetButton} fullWidth loading={reset.isPending} onPress={submitReset} />
+              <Button label="Set new password" fullWidth loading={reset.isPending} onPress={submitReset} />
               <Button
-                label={s.auth.resend}
+                label="Send a new code"
                 variant="ghost"
                 fullWidth
                 loading={request.isPending}

@@ -8,9 +8,9 @@ import { BackHeader, Button, Input, NoticeBox, QueryState } from '@/components/u
 import { isApiError, type Config, type Profile } from '@/lib/api';
 import { both, useConfig, useIdempotencyKey, useProfile, useRequestWithdrawal, useWallet } from '@/lib/api/hooks';
 import { cn } from '@/lib/cn';
-import { format, useStrings } from '@/lib/i18n';
 import { formatUsd, parseUsd, usd } from '@/lib/money';
 import { colors } from '@/lib/theme';
+import { format } from '@/lib/format';
 
 // Design reference: docs/RoonPay-UI-Design-v1.1.pdf, page 13 (right). Rules: CLAUDE.md §4.7
 // (minimum, daily limit, no fee, amount locked, PIN required). The checks here only help the
@@ -29,7 +29,6 @@ export default function WithdrawScreen() {
 }
 
 function WithdrawBody({ available, config, profile }: { available: bigint; config: Config; profile: Profile }) {
-  const s = useStrings();
   const router = useRouter();
   const { minimum, dailyLimit } = config.withdraw;
   const { withdrawMethod: method, withdrawNumber: number } = profile;
@@ -49,10 +48,10 @@ function WithdrawBody({ available, config, profile }: { available: bigint; confi
   const picks = [minimum, minimum + usd(1), minimum + usd(2)].filter((p) => p <= max);
 
   function check(): string | undefined {
-    if (!amount) return s.withdraw.errAmount;
-    if (amount < minimum) return format(s.withdraw.errBelowMin, { amount: formatUsd(minimum) });
-    if (amount > available) return format(s.withdraw.errBalance, { amount: formatUsd(available) });
-    if (amount > dailyLimit) return format(s.withdraw.errLimit, { amount: formatUsd(dailyLimit) });
+    if (!amount) return 'Enter an amount, for example 10.00';
+    if (amount < minimum) return format('The minimum withdrawal is {amount}.', { amount: formatUsd(minimum) });
+    if (amount > available) return format('You can withdraw at most {amount}.', { amount: formatUsd(available) });
+    if (amount > dailyLimit) return format('This is above your daily limit of {amount}.', { amount: formatUsd(dailyLimit) });
     return undefined;
   }
 
@@ -64,7 +63,7 @@ function WithdrawBody({ available, config, profile }: { available: bigint; confi
 
   function send() {
     if (!/^\d{4}$/.test(pin)) {
-      setPinError(s.withdraw.errPin);
+      setPinError('Enter your 4-digit PIN.');
       return;
     }
     setPinError(undefined);
@@ -79,24 +78,24 @@ function WithdrawBody({ available, config, profile }: { available: bigint; confi
         onError: (e) => {
           // A refused request is final for this key; a new try gets a new key.
           key.renew();
-          if (!isApiError(e)) return setPinError(s.common.errorGeneric);
+          if (!isApiError(e)) return setPinError('Something went wrong. Please try again.');
           switch (e.code) {
             case 'WRONG_PIN':
               setPin('');
-              return setPinError(s.withdraw.errPinWrong);
+              return setPinError('Wrong PIN. Please try again.');
             case 'EMAIL_NOT_CONFIRMED':
-              return setPinError(s.withdraw.emailTitle);
+              return setPinError('Confirm your email first');
             case 'BELOW_MINIMUM':
               setStep('amount');
-              return setError(format(s.withdraw.errBelowMin, { amount: formatUsd(minimum) }));
+              return setError(format('The minimum withdrawal is {amount}.', { amount: formatUsd(minimum) }));
             case 'ABOVE_DAILY_LIMIT':
               setStep('amount');
-              return setError(format(s.withdraw.errLimitLeft, { amount: formatUsd((e.details.left as bigint) ?? 0n) }));
+              return setError(format('You can withdraw up to {amount} more today.', { amount: formatUsd((e.details.left as bigint) ?? 0n) }));
             case 'INSUFFICIENT_BALANCE':
               setStep('amount');
-              return setError(format(s.withdraw.errBalance, { amount: formatUsd(available) }));
+              return setError(format('You can withdraw at most {amount}.', { amount: formatUsd(available) }));
             default:
-              return setPinError(s.common.errorGeneric);
+              return setPinError('Something went wrong. Please try again.');
           }
         },
       },
@@ -107,15 +106,15 @@ function WithdrawBody({ available, config, profile }: { available: bigint; confi
     return (
       <>
         <View className="flex-1 gap-4 px-4 pt-3">
-          <BackHeader title={s.withdraw.title} />
+          <BackHeader title="Withdraw" />
           <NoticeBox
             tone="success"
-            title={s.withdraw.successTitle}
-            body={format(s.withdraw.successBody, { amount: formatUsd(amount), number: `${method} · ${number}` })}
+            title="Withdrawal requested"
+            body={format('{amount} is locked and will be sent to {number}.', { amount: formatUsd(amount), number: `${method} · ${number}` })}
           />
         </View>
         <View className="border-t border-border px-4 py-3">
-          <Button label={s.common.backHome} fullWidth onPress={() => router.replace('/')} />
+          <Button label="Back to Home" fullWidth onPress={() => router.replace('/')} />
         </View>
       </>
     );
@@ -124,9 +123,9 @@ function WithdrawBody({ available, config, profile }: { available: bigint; confi
   if (!profile.emailConfirmed) {
     return (
       <View className="flex-1 gap-4 px-4 pt-3">
-        <BackHeader title={s.withdraw.title} />
-        <NoticeBox tone="warning" title={s.withdraw.emailTitle} body={s.withdraw.emailBody} />
-        <Button label={s.auth.confirmButton} fullWidth onPress={() => router.push('/confirm-email')} />
+        <BackHeader title="Withdraw" />
+        <NoticeBox tone="warning" title="Confirm your email first" body="For your safety, withdrawals open after you confirm your email address. Check your inbox for the 6-digit code." />
+        <Button label="Confirm email" fullWidth onPress={() => router.push('/confirm-email')} />
       </View>
     );
   }
@@ -134,10 +133,10 @@ function WithdrawBody({ available, config, profile }: { available: bigint; confi
   return (
     <KeyboardAvoidingView className="flex-1" behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView contentContainerClassName="gap-4 px-4 pb-6 pt-3" keyboardShouldPersistTaps="handled">
-          <BackHeader title={s.withdraw.title} />
+          <BackHeader title="Withdraw" />
 
           <View className={cn('rounded-3xl border bg-surface p-4', error ? 'border-danger' : 'border-border')}>
-            <Text className="text-center font-sans text-xs text-muted">{s.withdraw.amountTo}</Text>
+            <Text className="text-center font-sans text-xs text-muted">Amount to withdraw</Text>
             <View className="flex-row items-center justify-center">
               <Text className="font-sans-extrabold text-[40px] text-ink">$</Text>
               <TextInput
@@ -147,7 +146,7 @@ function WithdrawBody({ available, config, profile }: { available: bigint; confi
                   setError(undefined);
                 }}
                 keyboardType="decimal-pad"
-                accessibilityLabel={s.withdraw.amountLabel}
+                accessibilityLabel="Amount in USD"
                 editable={step === 'amount'}
                 className="min-w-[60px] py-1 font-sans-extrabold text-[40px] text-ink"
                 placeholder="0.00"
@@ -155,12 +154,12 @@ function WithdrawBody({ available, config, profile }: { available: bigint; confi
               />
             </View>
             <View className="flex-row justify-between">
-              <Text className="font-sans text-[11px] text-muted">{format(s.withdraw.min, { amount: formatUsd(minimum) })}</Text>
-              <Text className="font-sans text-[11px] text-muted">{format(s.withdraw.available, { amount: formatUsd(available) })}</Text>
+              <Text className="font-sans text-[11px] text-muted">{format('Min {amount}', { amount: formatUsd(minimum) })}</Text>
+              <Text className="font-sans text-[11px] text-muted">{format('Available {amount}', { amount: formatUsd(available) })}</Text>
             </View>
             {step === 'amount' && (
               <View className="mt-3 flex-row gap-2 rounded-2xl border border-border bg-bg p-1">
-                {[...picks.map((p) => ({ key: String(p), label: formatUsd(p, { whole: true }), value: p })), { key: 'max', label: s.withdraw.max, value: max }].map(
+                {[...picks.map((p) => ({ key: String(p), label: formatUsd(p, { whole: true }), value: p })), { key: 'max', label: 'Max', value: max }].map(
                   (q) => {
                     const active = amount === q.value;
                     return (
@@ -189,7 +188,7 @@ function WithdrawBody({ available, config, profile }: { available: bigint; confi
           </View>
 
           <View className="gap-2">
-            <Text className="px-1 font-sans-semibold text-xs text-muted">{s.withdraw.sendTo}</Text>
+            <Text className="px-1 font-sans-semibold text-xs text-muted">Send to</Text>
             {/* Changing the number happens in Profile → Withdrawal number. */}
             <Pressable
               onPress={() => router.navigate('/profile')}
@@ -201,7 +200,7 @@ function WithdrawBody({ available, config, profile }: { available: bigint; confi
               </View>
               <View className="flex-1">
                 <Text className="font-sans-bold text-[15px] text-ink">{`${method} · ${number}`}</Text>
-                <Text className="font-sans text-xs text-muted">{s.withdraw.defaultNumber}</Text>
+                <Text className="font-sans text-xs text-muted">Default withdrawal number</Text>
               </View>
               <ChevronRight size={18} color={colors.muted} />
             </Pressable>
@@ -209,12 +208,12 @@ function WithdrawBody({ available, config, profile }: { available: bigint; confi
 
           <View className="rounded-2xl border border-border bg-surface px-4 py-2">
             <View className="flex-row justify-between py-1.5">
-              <Text className="font-sans text-[13px] text-muted">{s.withdraw.amount}</Text>
+              <Text className="font-sans text-[13px] text-muted">Amount</Text>
               <Text className="font-sans-bold text-[13px] text-ink">{amount ? formatUsd(amount) : '—'}</Text>
             </View>
             {/* No withdrawal fee (CLAUDE.md §4.7), so the member receives the full amount. */}
             <View className="flex-row justify-between py-1.5">
-              <Text className="font-sans-bold text-[13px] text-ink">{s.withdraw.youReceive}</Text>
+              <Text className="font-sans-bold text-[13px] text-ink">You receive</Text>
               <Text className="font-sans-bold text-base text-success">{amount ? formatUsd(amount) : '—'}</Text>
             </View>
           </View>
@@ -223,22 +222,22 @@ function WithdrawBody({ available, config, profile }: { available: bigint; confi
             <View className="flex-row items-center gap-2">
               <Clock size={13} color={colors.muted} />
               <Text className="font-sans text-xs text-muted">
-                {format(s.withdraw.limits, { min: formatUsd(minimum), limit: formatUsd(dailyLimit) })}
+                {format('Minimum {min} · daily limit {limit}', { min: formatUsd(minimum), limit: formatUsd(dailyLimit) })}
               </Text>
             </View>
             <View className="flex-row items-center gap-2">
               <Lock size={13} color={colors.muted} />
-              <Text className="font-sans text-xs text-muted">{s.withdraw.lockedNote}</Text>
+              <Text className="font-sans text-xs text-muted">Amount is locked until paid or rejected</Text>
             </View>
           </View>
 
           {/* Admin-editable setting in the real app (CLAUDE.md §4.7). */}
-          <NoticeBox tone="warning" title={s.withdraw.timeNote} />
+          <NoticeBox tone="warning" title="Withdrawals are reviewed and sent within 24 hours. You’ll get a notification with the reference." />
 
           {step === 'pin' && (
             <Input
-              label={s.withdraw.pinLabel}
-              hint={s.withdraw.pinHint}
+              label="Transaction PIN"
+              hint="Enter your 4-digit PIN to confirm."
               error={pinError}
               value={pin}
               onChangeText={(t) => setPin(t.replace(/\D/g, '').slice(0, 4))}
@@ -253,9 +252,9 @@ function WithdrawBody({ available, config, profile }: { available: bigint; confi
 
         <View className="border-t border-border px-4 py-3">
           {step === 'amount' ? (
-            <Button label={s.withdraw.confirm} icon={Lock} fullWidth onPress={next} />
+            <Button label="Confirm with PIN" icon={Lock} fullWidth onPress={next} />
           ) : (
-            <Button label={s.withdraw.send} icon={Lock} fullWidth loading={request.isPending} onPress={send} />
+            <Button label="Send request" icon={Lock} fullWidth loading={request.isPending} onPress={send} />
           )}
         </View>
     </KeyboardAvoidingView>

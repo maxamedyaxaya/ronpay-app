@@ -12,9 +12,10 @@ import { PackageSlider } from '@/components/home/PackageSlider';
 import { NoticeBox, QueryState, SectionHeader, StatBox } from '@/components/ui';
 import { TxRow, useTxText } from '@/components/wallet/TxRow';
 import { isApiError, type Config, type Home } from '@/lib/api';
-import { both, useClaimDaily, useConfig, useHome, useIdempotencyKey } from '@/lib/api/hooks';
-import { format, useStrings } from '@/lib/i18n';
+import { both, useClaimDaily, useConfig, useHome, useIdempotencyKey, useMyInviteCode } from '@/lib/api/hooks';
+import { shareInvite } from '@/lib/invite';
 import { formatUsd } from '@/lib/money';
+import { format } from '@/lib/format';
 
 // Design reference: docs/RoonPay-UI-Design-v1.1.pdf, page 9.
 export default function HomeScreen() {
@@ -28,12 +29,12 @@ export default function HomeScreen() {
 }
 
 function HomeBody({ d, config }: { d: Home; config: Config }) {
-  const s = useStrings();
   const router = useRouter();
   const texts = useTxText();
   const claim = useClaimDaily();
   const claimKey = useIdempotencyKey();
   const { settings } = config;
+  const inviteCode = useMyInviteCode().data;
 
   const onClaim = () =>
     claim.mutate({ key: claimKey.get() }, { onSuccess: claimKey.renew });
@@ -58,12 +59,12 @@ function HomeBody({ d, config }: { d: Home; config: Config }) {
       />
 
       <View className="flex-row gap-3">
-        <StatBox label={s.home.statPackages} value={String(d.stats.packages)} icon={Hexagon} tone="blue" />
-        <StatBox label={s.home.statConfirmed} value={String(d.stats.confirmedReferrals)} icon={UserCheck} tone="violet" />
+        <StatBox label="Total packages" value={String(d.stats.packages)} icon={Hexagon} tone="blue" />
+        <StatBox label="Confirmed referrals" value={String(d.stats.confirmedReferrals)} icon={UserCheck} tone="violet" />
       </View>
       <View className="flex-row gap-3">
-        <StatBox label={s.home.statRewards} value={formatUsd(d.stats.referralRewards)} icon={DollarSign} tone="success" />
-        <StatBox label={s.home.statInvited} value={String(d.stats.invited)} icon={UserPlus} tone="gold" />
+        <StatBox label="Referral rewards" value={formatUsd(d.stats.referralRewards)} icon={DollarSign} tone="success" />
+        <StatBox label="Total invited" value={String(d.stats.invited)} icon={UserPlus} tone="gold" />
       </View>
 
       <DailyRewardCard
@@ -79,15 +80,15 @@ function HomeBody({ d, config }: { d: Home; config: Config }) {
       {claim.isError ? (
         <NoticeBox
           tone="danger"
-          title={isApiError(claim.error) && claim.error.code === 'ALREADY_CLAIMED' ? s.home.claimed : s.common.errorGeneric}
+          title={isApiError(claim.error) && claim.error.code === 'ALREADY_CLAIMED' ? 'Claimed today · come back tomorrow' : 'Something went wrong. Please try again.'}
         />
       ) : null}
 
       <SectionHeader
         className="mt-2"
-        title={s.home.myPackages}
-        note={format(s.home.activeCount, { count: d.packages.length })}
-        actionLabel={s.common.seeAll}
+        title="My packages"
+        note={format('{count} active', { count: d.packages.length })}
+        actionLabel="See all"
         onAction={() => router.navigate('/packages')}
       />
       <PackageSlider
@@ -103,12 +104,17 @@ function HomeBody({ d, config }: { d: Home; config: Config }) {
         onOpen={(id) => router.push({ pathname: '/package/[id]', params: { id } })}
       />
 
-      <InviteCard reward={formatUsd(settings.inviteReward)} onMyTeam={() => router.navigate('/team')} />
+      <InviteCard
+        reward={formatUsd(settings.inviteReward)}
+        code={inviteCode}
+        onShare={inviteCode ? () => void shareInvite(inviteCode) : undefined}
+        onMyTeam={() => router.navigate('/team')}
+      />
 
       <SectionHeader
         className="mt-2"
-        title={s.home.recentActivity}
-        actionLabel={s.common.seeAll}
+        title="Recent activity"
+        actionLabel="See all"
         onAction={() => router.navigate('/wallet')}
       />
       <View className="rounded-3xl border border-border bg-surface px-4">

@@ -9,7 +9,6 @@ import { TxRow, useTxText } from '@/components/wallet/TxRow';
 import { WalletBalanceCard } from '@/components/wallet/WalletBalanceCard';
 import type { TxKind, Wallet } from '@/lib/api';
 import { useWallet } from '@/lib/api/hooks';
-import { useStrings } from '@/lib/i18n';
 import { formatUsd } from '@/lib/money';
 import { colors } from '@/lib/theme';
 
@@ -26,20 +25,19 @@ export default function WalletScreen() {
 }
 
 function WalletBody({ w }: { w: Wallet }) {
-  const s = useStrings();
   const router = useRouter();
   const texts = useTxText();
   const [filter, setFilter] = useState<Filter>('all');
   const [query, setQuery] = useState('');
 
   const filters: { key: Filter; label: string }[] = [
-    { key: 'all', label: s.wallet.filterAll },
-    { key: 'invite', label: s.wallet.filterInvite },
-    { key: 'link', label: s.wallet.filterLink },
-    { key: 'daily', label: s.wallet.filterDaily },
-    { key: 'purchase', label: s.wallet.filterPurchases },
-    { key: 'deposit', label: s.wallet.filterDeposits },
-    { key: 'withdrawal', label: s.wallet.filterWithdrawals },
+    { key: 'all', label: 'All' },
+    { key: 'invite', label: 'Invite rewards' },
+    { key: 'link', label: 'Link rewards' },
+    { key: 'daily', label: 'Daily rewards' },
+    { key: 'purchase', label: 'Purchases' },
+    { key: 'deposit', label: 'Deposits' },
+    { key: 'withdrawal', label: 'Withdrawals' },
   ];
 
   const q = query.trim().toLowerCase();
@@ -49,14 +47,14 @@ function WalletBody({ w }: { w: Wallet }) {
     .filter((r) => !q || `${r.title} ${r.subtitle}`.toLowerCase().includes(q));
 
   const mini = [
-    { label: s.wallet.statInvite, value: formatUsd(w.inviteRewards) },
-    { label: s.wallet.statDaily, value: formatUsd(w.dailyRewards) },
-    { label: s.wallet.statWithdrawn, value: formatUsd(w.withdrawn) },
+    { label: 'Invite rewards', value: formatUsd(w.inviteRewards) },
+    { label: 'Daily rewards', value: formatUsd(w.dailyRewards) },
+    { label: 'Withdrawn', value: formatUsd(w.withdrawn) },
   ];
 
   return (
     <ScrollView contentContainerClassName="gap-4 px-4 pb-8 pt-3" showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
-      <ScreenHeader title={s.tabs.wallet} />
+      <ScreenHeader title="Wallet" />
 
       <WalletBalanceCard
         available={formatUsd(w.available)}
@@ -81,9 +79,9 @@ function WalletBody({ w }: { w: Wallet }) {
         <TextInput
           value={query}
           onChangeText={setQuery}
-          placeholder={s.wallet.search}
+          placeholder="Search by name or reference"
           placeholderTextColor={colors.muted}
-          accessibilityLabel={s.wallet.search}
+          accessibilityLabel="Search by name or reference"
           className="h-12 flex-1 font-sans text-sm text-ink"
           returnKeyType="search"
         />
@@ -97,7 +95,7 @@ function WalletBody({ w }: { w: Wallet }) {
 
       <View className="rounded-3xl border border-border bg-surface px-4">
         {rows.length === 0 ? (
-          <Text className="py-8 text-center font-sans text-sm text-muted">{s.wallet.empty}</Text>
+          <Text className="py-8 text-center font-sans text-sm text-muted">No transactions match your search.</Text>
         ) : (
           rows.map(({ t, title, subtitle }, i) => (
             <TxRow key={t.id} tx={t} title={title} subtitle={subtitle} divider={i < rows.length - 1} />

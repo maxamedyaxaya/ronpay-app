@@ -2,18 +2,16 @@ import { Hexagon, Home, User, Users, Wallet } from 'lucide-react-native';
 import { Tabs } from 'expo-router/tabs';
 
 import { BottomTabBar, type TabItem } from '@/components/ui';
-import { useStrings } from '@/lib/i18n';
 
 export default function TabsLayout() {
-  const s = useStrings();
 
   // Keys are the route file names in app/(tabs).
   const items: TabItem[] = [
-    { key: 'index', label: s.tabs.home, icon: Home },
-    { key: 'packages', label: s.tabs.packages, icon: Hexagon },
-    { key: 'team', label: s.tabs.team, icon: Users },
-    { key: 'wallet', label: s.tabs.wallet, icon: Wallet },
-    { key: 'profile', label: s.tabs.profile, icon: User },
+    { key: 'index', label: 'Home', icon: Home },
+    { key: 'packages', label: 'Packages', icon: Hexagon },
+    { key: 'team', label: 'Team', icon: Users },
+    { key: 'wallet', label: 'Wallet', icon: Wallet },
+    { key: 'profile', label: 'Profile', icon: User },
   ];
 
   return (

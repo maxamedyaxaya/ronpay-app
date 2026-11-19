@@ -7,21 +7,63 @@ import type { AppNotification, NotificationKind } from '@/lib/api';
 import { useMarkAllRead, useMarkRead, useNotifications } from '@/lib/api/hooks';
 import { isToday, shortDate, timeOf } from '@/lib/dates';
 import { cn } from '@/lib/cn';
-import { format, useStrings } from '@/lib/i18n';
 import { formatUsd } from '@/lib/money';
 import { colors } from '@/lib/theme';
+import { format } from '@/lib/format';
+import { TIER_NAMES } from '@/lib/labels';
 
-const look: Record<NotificationKind, { icon: LucideIcon; tone: ActivityTone }> = {
-  inviteReward: { icon: UserPlus, tone: 'success' },
-  linkSale: { icon: Link2, tone: 'success' },
-  dailyReady: { icon: Gift, tone: 'gold' },
-  slotsLow: { icon: TriangleAlert, tone: 'gold' },
-  rank: { icon: Hash, tone: 'violet' },
-  withdrawalPaid: { icon: ArrowUpRight, tone: 'violet' },
-  withdrawalRequested: { icon: Clock, tone: 'gold' },
-  depositApproved: { icon: ArrowDownLeft, tone: 'success' },
-  newLogin: { icon: ShieldAlert, tone: 'danger' },
-  packageActive: { icon: Hexagon, tone: 'blue' },
+/** Icon, colour and text for each kind. {name}, {amount}, … are filled from the notification. */
+const look: Record<NotificationKind, { icon: LucideIcon; tone: ActivityTone; title: string; body: string }> = {
+  inviteReward: {
+    icon: UserPlus, tone: 'success',
+    title: 'New invite reward',
+    body: '{name} joined from your link and bought a package. You earned {amount}.',
+  },
+  linkSale: {
+    icon: Link2, tone: 'success',
+    title: 'Package link sale',
+    body: '{name} bought {tier} from your package link. You earned {amount}.',
+  },
+  dailyReady: {
+    icon: Gift, tone: 'gold',
+    title: 'Daily reward ready',
+    body: 'Your daily reward ({amount}) is ready. Claim it now!',
+  },
+  slotsLow: {
+    icon: TriangleAlert, tone: 'gold',
+    title: 'Slots running low',
+    body: 'You have {count} package link slots left on {tier}.',
+  },
+  rank: {
+    icon: Hash, tone: 'violet',
+    title: 'Leaderboard',
+    body: 'You moved up to #{rank} this month.',
+  },
+  withdrawalPaid: {
+    icon: ArrowUpRight, tone: 'violet',
+    title: 'Withdrawal paid',
+    body: '{amount} sent to {number}. Ref: {ref}.',
+  },
+  withdrawalRequested: {
+    icon: Clock, tone: 'gold',
+    title: 'Withdrawal requested',
+    body: '{amount} is locked and will be sent by {method} after review.',
+  },
+  depositApproved: {
+    icon: ArrowDownLeft, tone: 'success',
+    title: 'Deposit approved',
+    body: '{amount} by {method} was added to your wallet.',
+  },
+  newLogin: {
+    icon: ShieldAlert, tone: 'danger',
+    title: 'New login',
+    body: 'Your account was opened on a new device: {device}.',
+  },
+  packageActive: {
+    icon: Hexagon, tone: 'blue',
+    title: 'Package active',
+    body: 'Your {tier} package is active. Start sharing your link!',
+  },
 };
 
 const toneBox: Record<ActivityTone, { box: string; color: string }> = {
@@ -33,10 +75,8 @@ const toneBox: Record<ActivityTone, { box: string; color: string }> = {
 };
 
 // Design reference: docs/RoonPay-UI-Design-v1.1.pdf, page 14 (left). Messages are built from
-// i18n templates (CLAUDE.md §4.9).
+// the templates in `look` (CLAUDE.md §4.9).
 export default function NotificationsScreen() {
-  const s = useStrings();
-  const n = s.notifications;
   const query = useNotifications();
   const markOne = useMarkRead();
   const markAll = useMarkAllRead();
@@ -46,9 +86,9 @@ export default function NotificationsScreen() {
     const values = {
       ...item.values,
       amount: item.amount !== undefined ? formatUsd(item.amount) : '',
-      tier: item.tier ? s.tiers[item.tier] : '',
+      tier: item.tier ? TIER_NAMES[item.tier] : '',
     };
-    return { title: n[`${item.kind}Title`], body: format(n[`${item.kind}Body`], values) };
+    return { title: look[item.kind].title, body: format(look[item.kind].body, values) };
   }
 
   const markRead = (item: AppNotification) => {
@@ -57,15 +97,15 @@ export default function NotificationsScreen() {
   const anyUnread = items.some((i) => i.unread);
 
   const sections = [
-    { title: n.today, list: items.filter((i) => isToday(i.at)) },
-    { title: n.earlier, list: items.filter((i) => !isToday(i.at)) },
+    { title: 'Today', list: items.filter((i) => isToday(i.at)) },
+    { title: 'Earlier', list: items.filter((i) => !isToday(i.at)) },
   ].filter((sec) => sec.list.length > 0);
 
   return (
     <SafeAreaView className="flex-1 bg-bg" edges={['top', 'bottom']}>
       <ScrollView contentContainerClassName="gap-4 px-4 pb-8 pt-3">
         <BackHeader
-          title={n.title}
+          title="Notifications"
           right={
             anyUnread ? (
               <Pressable
@@ -73,14 +113,14 @@ export default function NotificationsScreen() {
                 accessibilityRole="button"
                 className="min-h-touch justify-center"
               >
-                <Text className="font-sans-semibold text-[13px] text-blue">{n.markAllRead}</Text>
+                <Text className="font-sans-semibold text-[13px] text-blue">Mark all read</Text>
               </Pressable>
             ) : null
           }
         />
 
         {query.data === undefined ? <QueryState query={query}>{() => null}</QueryState> : null}
-        {query.data !== undefined && sections.length === 0 && <Text className="py-10 text-center font-sans text-sm text-muted">{n.empty}</Text>}
+        {query.data !== undefined && sections.length === 0 && <Text className="py-10 text-center font-sans text-sm text-muted">No notifications yet.</Text>}
 
         {sections.map((sec) => (
           <View key={sec.title} className="gap-2.5">
@@ -97,7 +137,7 @@ export default function NotificationsScreen() {
                   key={item.id}
                   onPress={() => markRead(item)}
                   accessibilityRole="button"
-                  accessibilityLabel={[item.unread ? n.unread : '', title, body, (isToday(item.at) ? timeOf(item.at) : shortDate(item.at))].filter(Boolean).join(', ')}
+                  accessibilityLabel={[item.unread ? 'Unread' : '', title, body, (isToday(item.at) ? timeOf(item.at) : shortDate(item.at))].filter(Boolean).join(', ')}
                   className={cn(
                     'flex-row gap-3 rounded-2xl border p-3.5 active:opacity-80',
                     item.unread ? 'border-primary/40 bg-primary/10' : 'border-border bg-surface',

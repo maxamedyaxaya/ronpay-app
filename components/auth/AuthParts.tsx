@@ -2,11 +2,9 @@ import { Image, Pressable, Text, View } from 'react-native';
 
 import logo from '@/assets/brand/ronpay-logo.png';
 import { cn } from '@/lib/cn';
-import { useStrings } from '@/lib/i18n';
 
 /** The client's logo (assets/brand/ronpay-logo.png). */
 export function AuthLogo({ size = 96, className }: { size?: number; className?: string }) {
-  const s = useStrings();
   return (
     <Image
       source={logo}
@@ -15,7 +13,7 @@ export function AuthLogo({ size = 96, className }: { size?: number; className?: 
       className={className}
       resizeMode="contain"
       accessibilityRole="image"
-      accessibilityLabel={s.auth.logoA11y}
+      accessibilityLabel="Ronpay logo"
     />
   );
 }

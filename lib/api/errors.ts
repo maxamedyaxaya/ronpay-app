@@ -18,7 +18,8 @@ export type ApiErrorCode =
   | 'CODE_EXPIRED'
   | 'TOO_MANY_TRIES'
   | 'RATE_LIMITED'
-  | 'SELF_INVITE';
+  | 'SELF_INVITE'
+  | 'INVITE_NOT_FOUND';
 
 export class ApiError extends Error {
   constructor(

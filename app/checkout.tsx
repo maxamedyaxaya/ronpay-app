@@ -8,9 +8,10 @@ import { BackHeader, Button, HexBadge, NoticeBox, QueryState } from '@/component
 import { isApiError, type Config } from '@/lib/api';
 import { both, useBuyPackage, useConfig, useIdempotencyKey, useWallet } from '@/lib/api/hooks';
 import { cn } from '@/lib/cn';
-import { format, useStrings } from '@/lib/i18n';
 import { formatUsd, percentOf } from '@/lib/money';
 import { colors, TIERS, type TierKey } from '@/lib/theme';
+import { format } from '@/lib/format';
+import { TIER_NAMES } from '@/lib/labels';
 
 function Line({ label, value, strong, tone }: { label: string; value: string; strong?: boolean; tone?: 'danger' | 'success' }) {
   return (
@@ -44,7 +45,6 @@ export default function CheckoutScreen() {
 }
 
 function CheckoutBody({ tier, config, balance: liveBalance }: { tier: TierKey; config: Config; balance: bigint }) {
-  const s = useStrings();
   const router = useRouter();
   const pkg = config.catalog.find((p) => p.tier === tier) ?? config.catalog[0];
   const { packageLinkRewardPercent: percent, packageLinkSlots: slots } = config.settings;
@@ -67,14 +67,14 @@ function CheckoutBody({ tier, config, balance: liveBalance }: { tier: TierKey; c
   return (
     <>
       <ScrollView contentContainerClassName="gap-4 px-4 pb-6 pt-3">
-        <BackHeader title={s.checkout.title} />
+        <BackHeader title="Checkout" />
 
         <View className="flex-row items-center gap-3 rounded-2xl border border-border bg-surface p-4">
           <HexBadge tier={tier} size={44} />
           <View className="flex-1">
-            <Text className="font-sans-bold text-base text-ink">{format(s.checkout.packageName, { name: s.tiers[tier] })}</Text>
+            <Text className="font-sans-bold text-base text-ink">{format('{name} package', { name: TIER_NAMES[tier] })}</Text>
             <Text className="font-sans text-xs text-muted">
-              {format(s.checkout.packageSub, { slots, amount: formatUsd(percentOf(pkg.price, percent)) })}
+              {format('{slots} link slots · earn {amount} per referral', { slots, amount: formatUsd(percentOf(pkg.price, percent)) })}
             </Text>
           </View>
           <Text className="font-sans-extrabold text-xl text-ink">{formatUsd(pkg.price, { whole: true })}</Text>
@@ -86,17 +86,17 @@ function CheckoutBody({ tier, config, balance: liveBalance }: { tier: TierKey; c
               <WalletCards size={18} color={colors.blue} />
             </View>
             <View className="flex-1">
-              <Text className="font-sans-bold text-[15px] text-ink">{s.checkout.payFromWallet}</Text>
-              <Text className="font-sans text-xs text-muted">{s.checkout.payFromWalletBody}</Text>
+              <Text className="font-sans-bold text-[15px] text-ink">Pay from wallet</Text>
+              <Text className="font-sans text-xs text-muted">Packages are paid from your Ronpay balance</Text>
             </View>
           </View>
-          <Line label={s.checkout.walletBalance} value={formatUsd(balance)} />
-          <Line label={s.checkout.packagePrice} value={`-${price}`} />
+          <Line label="Wallet balance" value={formatUsd(balance)} />
+          <Line label="Package price" value={`-${price}`} />
           <View className="my-1.5 h-px bg-border" />
           {enough ? (
-            <Line label={s.checkout.balanceAfter} value={formatUsd(balance - pkg.price)} strong tone="success" />
+            <Line label="Balance after" value={formatUsd(balance - pkg.price)} strong tone="success" />
           ) : (
-            <Line label={s.checkout.missing} value={formatUsd(missing)} strong tone="danger" />
+            <Line label="Missing" value={formatUsd(missing)} strong tone="danger" />
           )}
           <View className="mt-3 h-2 overflow-hidden rounded-full bg-border">
             {/* Width is a runtime percentage. */}
@@ -107,26 +107,26 @@ function CheckoutBody({ tier, config, balance: liveBalance }: { tier: TierKey; c
         {paid ? (
           <NoticeBox
             tone="success"
-            title={format(s.checkout.successTitle, { name: s.tiers[tier] })}
-            body={format(s.checkout.successBody, { slots })}
+            title={format('{name} is now active', { name: TIER_NAMES[tier] })}
+            body={format('Your package link with {slots} slots is ready on the Team tab.', { slots })}
           />
         ) : !enough || serverMissing !== null ? (
           <NoticeBox
             tone="danger"
-            title={s.checkout.notEnoughTitle}
-            body={format(s.checkout.notEnoughBody, { amount: formatUsd(serverMissing ?? missing) })}
+            title="Not enough balance"
+            body={format('Deposit at least {amount} to buy this package.', { amount: formatUsd(serverMissing ?? missing) })}
           />
         ) : buy.isError ? (
-          <NoticeBox tone="danger" title={s.common.errorGeneric} />
+          <NoticeBox tone="danger" title="Something went wrong. Please try again." />
         ) : null}
       </ScrollView>
 
       <View className="border-t border-border px-4 py-3">
         {paid ? (
-          <Button label={s.common.backHome} fullWidth onPress={() => router.replace('/')} />
+          <Button label="Back to Home" fullWidth onPress={() => router.replace('/')} />
         ) : enough && serverMissing === null ? (
           <Button
-            label={format(s.checkout.pay, { amount: price })}
+            label={format('Pay {amount} from wallet', { amount: price })}
             icon={Lock}
             fullWidth
             loading={buy.isPending}
@@ -136,7 +136,7 @@ function CheckoutBody({ tier, config, balance: liveBalance }: { tier: TierKey; c
             }}
           />
         ) : (
-          <Button label={s.checkout.makeDeposit} icon={Plus} fullWidth onPress={() => router.push('/deposit')} />
+          <Button label="Make a deposit" icon={Plus} fullWidth onPress={() => router.push('/deposit')} />
         )}
       </View>
     </>

@@ -9,14 +9,13 @@ import { CodeInput, codeErrorText } from '@/components/auth/CodeInput';
 import { BackHeader, Button, NoticeBox } from '@/components/ui';
 import { authApi, isApiError } from '@/lib/api';
 import { useProfile } from '@/lib/api/hooks';
-import { format, useStrings } from '@/lib/i18n';
 import { codeSchema } from '@/lib/validation';
+import { format } from '@/lib/format';
 
 const RESEND_SECONDS = 60;
 
 /** Confirm email with the 6-digit code (CLAUDE.md §4.1). Needed before the first withdrawal. */
 export default function ConfirmEmailScreen() {
-  const s = useStrings();
   const router = useRouter();
   const queryClient = useQueryClient();
   const profile = useProfile().data;
@@ -36,7 +35,7 @@ export default function ConfirmEmailScreen() {
   const confirm = useMutation({
     mutationFn: authApi.confirmEmail,
     onSuccess: () => queryClient.invalidateQueries(),
-    onError: (e) => setError(isApiError(e) ? codeErrorText(s, e.code, e.details?.left) : s.common.errorGeneric),
+    onError: (e) => setError(isApiError(e) ? codeErrorText(e.code, e.details?.left) : 'Something went wrong. Please try again.'),
   });
 
   const resend = useMutation({
@@ -67,24 +66,24 @@ export default function ConfirmEmailScreen() {
         <ScrollView contentContainerClassName="gap-5 px-4 pb-6 pt-3" keyboardShouldPersistTaps="handled">
           <BackHeader title="" />
           {done ? (
-            <NoticeBox tone="success" title={s.auth.confirmedTitle} body={s.auth.confirmedBody} />
+            <NoticeBox tone="success" title="Email confirmed" body="You can now withdraw your earnings." />
           ) : (
             <>
-              <AuthTitle title={s.auth.confirmTitle} body={format(s.auth.confirmBody, { email: profile?.email ?? '' })} />
+              <AuthTitle title="Confirm your email" body={format('We sent a 6-digit code to {email}. Enter it below.', { email: profile?.email ?? '' })} />
               <CodeInput value={code} onChange={setCode} error={error} />
-              {resent ? <NoticeBox tone="info" title={s.auth.resent} /> : null}
+              {resent ? <NoticeBox tone="info" title="A new code is on its way." /> : null}
             </>
           )}
         </ScrollView>
 
         <View className="gap-2 border-t border-border px-4 py-3">
           {done ? (
-            <Button label={s.common.backHome} fullWidth onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} />
+            <Button label="Back to Home" fullWidth onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} />
           ) : (
             <>
-              <Button label={s.auth.confirmButton} fullWidth loading={confirm.isPending} onPress={submit} />
+              <Button label="Confirm email" fullWidth loading={confirm.isPending} onPress={submit} />
               <Button
-                label={wait > 0 ? format(s.auth.resendIn, { seconds: String(wait) }) : s.auth.resend}
+                label={wait > 0 ? format('Send a new code in {seconds}s', { seconds: String(wait) }) : 'Send a new code'}
                 variant="ghost"
                 fullWidth
                 disabled={wait > 0}

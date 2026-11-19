@@ -1,3 +1,5 @@
+import { INVITE_CODE_CHARS, INVITE_CODE_LENGTH, INVITE_CODE_PATTERN, cleanInviteCode } from '@/lib/invite';
+
 import { ApiError } from '../errors';
 import type { Inviter, Session, SignUpRequest } from '../types';
 import { seed, session, type Db } from './db';
@@ -43,13 +45,19 @@ function initialsOf(name: string) {
   return ((parts[0]?.[0] ?? '') + (parts.length > 1 ? parts[parts.length - 1][0] : '')).toUpperCase();
 }
 
-function inviteCodeOf(name: string) {
-  const base = name.replace(/[^a-z]/gi, '').slice(0, 5).toUpperCase() || 'RP';
+/** A new random code that no other member has. */
+function newInviteCode() {
   let code: string;
-  do code = `${base}${Math.floor(10 + Math.random() * 90)}`;
-  while (accounts.some((a) => a.inviteCode === code));
+  do {
+    code = Array.from({ length: INVITE_CODE_LENGTH }, () => INVITE_CODE_CHARS[Math.floor(Math.random() * INVITE_CODE_CHARS.length)]).join('');
+  } while (accounts.some((a) => a.inviteCode === code));
   return code;
 }
+
+const byInviteCode = (typed: string) => {
+  const code = cleanInviteCode(typed);
+  return INVITE_CODE_PATTERN.test(code) ? accounts.find((a) => a.inviteCode === code) : undefined;
+};
 
 function addAccount(email: string, password: string, data: Db, inviteCode: string, inviterId?: string): Account {
   const account: Account = { id: `u${++nextAccount}`, email: normalEmail(email), password, inviteCode, inviterId, data, sessions: new Set() };
@@ -58,8 +66,8 @@ function addAccount(email: string, password: string, data: Db, inviteCode: strin
 }
 
 // Made-up demo accounts on a reserved test domain — not real people.
-addAccount('maxamed@roonpay.example', 'Demo1234', seed(), 'MAXAMED1');
-addAccount('ahmed@roonpay.example', 'Demo1234', seed({ name: 'Ahmed Cali', initials: 'AC', email: 'ahmed@roonpay.example' }), 'AHMED7');
+addAccount('maxamed@roonpay.example', 'Demo1234', seed(), 'MXK7Q2');
+addAccount('ahmed@roonpay.example', 'Demo1234', seed({ name: 'Ahmed Cali', initials: 'AC', email: 'ahmed@roonpay.example' }), 'AHM4RC');
 accounts[1].data.profile.emailConfirmed = true;
 
 function newSession(account: Account): Session {
@@ -110,8 +118,8 @@ function checkCode(code: Code | undefined, typed: string) {
 
 export async function getInviter(code: string): Promise<Inviter> {
   await delay();
-  const a = accounts.find((x) => x.inviteCode === code.trim().toUpperCase());
-  if (!a) throw new ApiError('NOT_FOUND', 'Invite link not found');
+  const a = byInviteCode(code);
+  if (!a) throw new ApiError('INVITE_NOT_FOUND', 'No member has this invite code');
   return { name: a.data.profile.name, initials: a.data.profile.initials };
 }
 
@@ -120,9 +128,11 @@ export async function signUp(req: SignUpRequest): Promise<Session> {
   const email = normalEmail(req.email);
   if (accounts.some((a) => a.email === email)) throw new ApiError('EMAIL_TAKEN', 'This email is already registered');
   const name = req.name.trim().replace(/\s+/g, ' ');
-  const inviter = req.inviteCode ? accounts.find((a) => a.inviteCode === req.inviteCode?.toUpperCase()) : undefined;
+  // A code that doesn't exist is refused, so nobody signs up thinking they were invited.
+  const inviter = req.inviteCode ? byInviteCode(req.inviteCode) : undefined;
+  if (req.inviteCode && !inviter) throw new ApiError('INVITE_NOT_FOUND', 'No member has this invite code');
   const data = seed({ name, initials: initialsOf(name), email });
-  const account = addAccount(email, req.password, data, inviteCodeOf(name), inviter?.id);
+  const account = addAccount(email, req.password, data, newInviteCode(), inviter?.id);
   // The inviter sees the new member in their team right away; the $0.05 comes with the first package.
   inviter?.data.team.unshift({ id: account.id, name, initials: initialsOf(name), joinedAt: new Date(), reward: 0n });
   account.emailCode = issueCode(email, 'email confirmation');

@@ -1,14 +1,12 @@
 import { KeyRound } from 'lucide-react-native';
 
 import { Input } from '@/components/ui';
-import { useStrings } from '@/lib/i18n';
 
 /** The 6-digit email code field (digits only, JetBrains Mono). */
 export function CodeInput({ value, onChange, error }: { value: string; onChange: (v: string) => void; error?: string }) {
-  const s = useStrings();
   return (
     <Input
-      label={s.auth.code}
+      label="6-digit code"
       icon={KeyRound}
       mono
       value={value}
@@ -24,10 +22,10 @@ export function CodeInput({ value, onChange, error }: { value: string; onChange:
 }
 
 /** Turns a code error from the API into a message for the screen. */
-export function codeErrorText(s: ReturnType<typeof useStrings>, code?: string, left?: unknown): string {
-  if (code === 'CODE_EXPIRED') return s.auth.errCodeExpired;
-  if (code === 'TOO_MANY_TRIES') return s.auth.errTooMany;
-  if (code === 'INVALID_CODE' && typeof left === 'number') return s.auth.errCodeWrong.replace('{left}', String(left));
-  if (code === 'INVALID_CODE') return s.auth.errTooMany;
-  return s.common.errorGeneric;
+export function codeErrorText(code?: string, left?: unknown): string {
+  if (code === 'CODE_EXPIRED') return 'This code has expired. Ask for a new one.';
+  if (code === 'TOO_MANY_TRIES') return 'Too many wrong tries. Ask for a new code.';
+  if (code === 'INVALID_CODE' && typeof left === 'number') return 'Wrong code. {left} tries left.'.replace('{left}', String(left));
+  if (code === 'INVALID_CODE') return 'Too many wrong tries. Ask for a new code.';
+  return 'Something went wrong. Please try again.';
 }

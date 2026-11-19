@@ -139,7 +139,7 @@ export type NotificationKind =
 export type AppNotification = {
   id: string;
   kind: NotificationKind;
-  /** Values for the message template in i18n `notifications.<kind>Body`. */
+  /** Values for the message template of this kind (see app/notifications.tsx). */
   values: Record<string, string | number>;
   amount?: bigint;
   tier?: TierKey;

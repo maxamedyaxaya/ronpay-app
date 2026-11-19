@@ -3,7 +3,7 @@ import { QueryClient, useMutation, useQuery, useQueryClient } from '@tanstack/re
 
 import type { TierKey } from '@/lib/theme';
 
-import { api, newIdempotencyKey } from './index';
+import { api, authApi, newIdempotencyKey } from './index';
 import type { DepositRequest, LeaderPeriod, WithdrawRequest } from './types';
 
 export const queryClient = new QueryClient({
@@ -38,6 +38,10 @@ export const useNotifications = () => useQuery({ queryKey: ['notifications'], qu
  * One Idempotency-Key per member action: tapping twice (or a retry after a network error)
  * reuses the same key, so the server runs the action once. `renew()` after it succeeds.
  */
+/** The member's own invite code. It never changes. */
+export const useMyInviteCode = () =>
+  useQuery({ queryKey: ['inviteCode'], queryFn: authApi.getMyInviteCode, staleTime: Infinity });
+
 export function useIdempotencyKey() {
   const ref = useRef(newIdempotencyKey());
   const renew = useCallback(() => {

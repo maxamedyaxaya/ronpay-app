@@ -19,7 +19,10 @@ export type ApiErrorCode =
   | 'TOO_MANY_TRIES'
   | 'RATE_LIMITED'
   | 'SELF_INVITE'
-  | 'INVITE_NOT_FOUND';
+  | 'INVITE_NOT_FOUND'
+  | 'PIN_NOT_SET'
+  | 'PIN_LOCKED'
+  | 'NO_WITHDRAW_NUMBER';
 
 export class ApiError extends Error {
   constructor(

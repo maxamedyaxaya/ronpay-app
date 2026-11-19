@@ -27,6 +27,10 @@ export const api = {
   submitDeposit: mock.submitDeposit,
   requestWithdrawal: mock.requestWithdrawal,
   claimDaily: mock.claimDaily,
+  updateProfile: mock.updateProfile,
+  setWithdrawNumber: mock.setWithdrawNumber,
+  setPin: mock.setPin,
+  reportProblem: mock.reportProblem,
 };
 
 /** Accounts and sessions (CLAUDE.md §4.1). */
@@ -44,6 +48,10 @@ export const authApi = {
   sendEmailCode: mockAuth.sendEmailCode,
   confirmEmail: mockAuth.confirmEmail,
   getMyInviteCode: mockAuth.getMyInviteCode,
+  /** Forgot PIN: set a new one with the account password. */
+  resetPin: mockAuth.resetPin,
+  /** Development only: last code the pretend server sent (null in release builds). */
+  devGetCode: mockAuth.devGetCode,
 };
 
 export * from './errors';

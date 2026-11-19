@@ -68,7 +68,7 @@ function addAccount(email: string, password: string, data: Db, inviteCode: strin
 // Made-up demo accounts on a reserved test domain — not real people.
 addAccount('maxamed@roonpay.example', 'Demo1234', seed(), 'MXK7Q2');
 addAccount('ahmed@roonpay.example', 'Demo1234', seed({ name: 'Ahmed Cali', initials: 'AC', email: 'ahmed@roonpay.example' }), 'AHM4RC');
-accounts[1].data.profile.emailConfirmed = true;
+Object.assign(accounts[1].data.profile, { emailConfirmed: true, pin: '1234', withdrawMethod: 'EVC Plus', withdrawNumber: '061 555 0142' });
 
 function newSession(account: Account): Session {
   const token = randomToken();
@@ -203,6 +203,30 @@ export async function confirmEmail(code: string): Promise<void> {
   checkCode(account.emailCode, code);
   account.data.profile.emailConfirmed = true;
   account.emailCode = undefined;
+}
+
+/** Forgot PIN: the account password proves it is the member. Also clears a PIN lock. */
+export async function resetPin(password: string, newPin: string): Promise<void> {
+  await delay();
+  const account = current();
+  if (account.password !== password) throw new ApiError('INVALID_CREDENTIALS', 'Wrong password');
+  if (!/^\d{4}$/.test(newPin)) throw new ApiError('INVALID_INPUT', 'The PIN has 4 digits');
+  const p = account.data.profile;
+  Object.assign(p, { pin: newPin, pinTries: 0, pinLockedUntil: null });
+  account.data.notifications.unshift({ id: account.data.nextId('n'), kind: 'pinChanged', values: {}, at: new Date(), unread: true });
+}
+
+/**
+ * Development only: the last code the pretend server "emailed", so it can be shown on screen while
+ * testing. Always null in a release build. The real API has no such endpoint.
+ */
+export async function devGetCode(purpose: 'confirm' | 'reset', email?: string): Promise<string | null> {
+  if (!__DEV__) return null;
+  await sleep(100);
+  const account = purpose === 'confirm' ? current() : accounts.find((x) => x.email === normalEmail(email ?? ''));
+  const code = purpose === 'confirm' ? account?.emailCode : account?.resetCode;
+  if (!code || Date.now() > code.expires) return null;
+  return code.code;
 }
 
 export async function getMyInviteCode(): Promise<string> {

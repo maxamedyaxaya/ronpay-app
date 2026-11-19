@@ -4,6 +4,7 @@ import { QueryClient, useMutation, useQuery, useQueryClient } from '@tanstack/re
 import type { TierKey } from '@/lib/theme';
 
 import { api, authApi, newIdempotencyKey } from './index';
+import type { PaymentReport, ProfileUpdate, SetPinRequest, WithdrawNumberRequest } from './types';
 import type { DepositRequest, LeaderPeriod, WithdrawRequest } from './types';
 
 export const queryClient = new QueryClient({
@@ -97,6 +98,30 @@ export function useMarkAllRead() {
   const refresh = useRefreshAll();
   return useMutation({ mutationFn: api.markAllNotificationsRead, onSuccess: refresh });
 }
+
+// ---------- Profile tab ----------
+
+export function useUpdateProfile() {
+  const refresh = useRefreshAll();
+  return useMutation({ mutationFn: (u: ProfileUpdate) => api.updateProfile(u), onSuccess: refresh });
+}
+
+export function useSetWithdrawNumber() {
+  const refresh = useRefreshAll();
+  return useMutation({ mutationFn: (r: WithdrawNumberRequest) => api.setWithdrawNumber(r), onSuccess: refresh });
+}
+
+export function useSetPin() {
+  const refresh = useRefreshAll();
+  return useMutation({ mutationFn: (r: SetPinRequest) => api.setPin(r), onSuccess: refresh });
+}
+
+export function useResetPin() {
+  const refresh = useRefreshAll();
+  return useMutation({ mutationFn: (r: { password: string; newPin: string }) => authApi.resetPin(r.password, r.newPin), onSuccess: refresh });
+}
+
+export const useReportProblem = () => useMutation({ mutationFn: (r: PaymentReport) => api.reportProblem(r) });
 
 // ---------- Helpers ----------
 

@@ -91,6 +91,9 @@ const settings: Settings = {
   packageLinkRewardPercent: 90,
   packageLinkSlots: 5,
   inviteReward: 500n, // $0.05
+  // Placeholders until the owner gives the real number and group link.
+  supportWhatsApp: '252630000000',
+  whatsappGroupUrl: 'https://chat.whatsapp.com/REPLACE-WITH-GROUP-LINK',
 };
 
 const catalog: CatalogItem[] = [
@@ -133,7 +136,35 @@ const leaders: Omit<Leader, 'earned'>[] = [
 /** A new member: empty wallet, no packages, email not confirmed yet. */
 export type NewProfile = { name: string; initials: string; email: string };
 
+export type ProfileRow = NewProfile & {
+  emailConfirmed: boolean;
+  nickname: string | null;
+  useNickname: boolean;
+  pushEnabled: boolean;
+  withdrawMethod: string | null;
+  withdrawNumber: string | null;
+  /** Mock only: the real server keeps an argon2 hash and the app never sees it. */
+  pin: string | null;
+  /** Wrong PINs in a row; 5 locks withdrawals for 15 minutes. */
+  pinTries: number;
+  pinLockedUntil: Date | null;
+};
+
+export type ReportRow = { id: string; kind: 'deposit' | 'withdrawal'; reference?: string; message: string; at: Date };
+
 /** Builds one member's data. No profile = the demo member with the sample history. */
+const newMemberDefaults = {
+  emailConfirmed: false,
+  nickname: null,
+  useNickname: false,
+  pushEnabled: true,
+  withdrawMethod: null,
+  withdrawNumber: null,
+  pin: null,
+  pinTries: 0,
+  pinLockedUntil: null,
+};
+
 export function seed(newMember?: NewProfile) {
   const demo = !newMember;
   let n = 0;
@@ -233,9 +264,10 @@ export function seed(newMember?: NewProfile) {
     withdraw: { minimum: usd(10), dailyLimit: usd(200) },
     weeklyTotal,
     dailyAmount,
-    profile: newMember
-      ? { ...newMember, emailConfirmed: false, withdrawMethod: 'Zaad', withdrawNumber: '—', pin: '1234' }
+    profile: (newMember
+      ? { ...newMember, ...newMemberDefaults }
       : {
+          ...newMemberDefaults,
           name: 'Maxamed Yaxaye',
           initials: 'MY',
           // Made-up address on a reserved test domain — not a real person.
@@ -243,9 +275,10 @@ export function seed(newMember?: NewProfile) {
           emailConfirmed: true,
           withdrawMethod: 'Zaad',
           withdrawNumber: '063 412 7781',
-          /** Mock only: the real PIN is checked by the server and never stored in the app. Every test account uses 1234. */
+          /** Test accounts use PIN 1234. */
           pin: '1234',
-        },
+        }) as ProfileRow,
+    reports: [] as ReportRow[],
     ledger,
     deposits,
     withdrawals,

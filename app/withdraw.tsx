@@ -8,6 +8,7 @@ import { BackHeader, Button, Input, NoticeBox, QueryState } from '@/components/u
 import { isApiError, type Config, type Profile } from '@/lib/api';
 import { both, useConfig, useIdempotencyKey, useProfile, useRequestWithdrawal, useWallet } from '@/lib/api/hooks';
 import { cn } from '@/lib/cn';
+import { timeOf } from '@/lib/dates';
 import { formatUsd, parseUsd, usd } from '@/lib/money';
 import { colors } from '@/lib/theme';
 import { format } from '@/lib/format';
@@ -82,7 +83,12 @@ function WithdrawBody({ available, config, profile }: { available: bigint; confi
           switch (e.code) {
             case 'WRONG_PIN':
               setPin('');
-              return setPinError('Wrong PIN. Please try again.');
+              return setPinError(format('Wrong PIN. {left} tries left.', { left: String(e.details.left ?? '') }));
+            case 'PIN_LOCKED':
+              setPin('');
+              return setPinError(
+                format('Too many wrong PINs. Try again after {time}, or reset your PIN in Profile.', { time: timeOf(String(e.details.until)) }),
+              );
             case 'EMAIL_NOT_CONFIRMED':
               return setPinError('Confirm your email first');
             case 'BELOW_MINIMUM':
@@ -126,6 +132,26 @@ function WithdrawBody({ available, config, profile }: { available: bigint; confi
         <BackHeader title="Withdraw" />
         <NoticeBox tone="warning" title="Confirm your email first" body="For your safety, withdrawals open after you confirm your email address. Check your inbox for the 6-digit code." />
         <Button label="Confirm email" fullWidth onPress={() => router.push('/confirm-email')} />
+      </View>
+    );
+  }
+
+  if (!method || !number) {
+    return (
+      <View className="flex-1 gap-4 px-4 pt-3">
+        <BackHeader title="Withdraw" />
+        <NoticeBox tone="warning" title="Add a withdrawal number" body="Tell us which mobile money number your withdrawals should go to." />
+        <Button label="Add withdrawal number" fullWidth onPress={() => router.push('/account/withdraw-number')} />
+      </View>
+    );
+  }
+
+  if (!profile.hasPin) {
+    return (
+      <View className="flex-1 gap-4 px-4 pt-3">
+        <BackHeader title="Withdraw" />
+        <NoticeBox tone="warning" title="Set your transaction PIN" body="Every withdrawal is confirmed with a 4-digit PIN. Set yours first." />
+        <Button label="Set PIN" fullWidth onPress={() => router.push('/account/pin')} />
       </View>
     );
   }
@@ -191,7 +217,7 @@ function WithdrawBody({ available, config, profile }: { available: bigint; confi
             <Text className="px-1 font-sans-semibold text-xs text-muted">Send to</Text>
             {/* Changing the number happens in Profile → Withdrawal number. */}
             <Pressable
-              onPress={() => router.navigate('/profile')}
+              onPress={() => router.push('/account/withdraw-number')}
               accessibilityRole="button"
               className="min-h-touch flex-row items-center gap-3 rounded-2xl border border-border bg-surface p-3.5"
             >

@@ -6,6 +6,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 
 import { AuthTitle } from '@/components/auth/AuthParts';
 import { CodeInput, codeErrorText } from '@/components/auth/CodeInput';
+import { DevCodeBox } from '@/components/auth/DevCodeBox';
 import { BackHeader, Button, NoticeBox } from '@/components/ui';
 import { authApi, isApiError } from '@/lib/api';
 import { useProfile } from '@/lib/api/hooks';
@@ -71,6 +72,7 @@ export default function ConfirmEmailScreen() {
             <>
               <AuthTitle title="Confirm your email" body={format('We sent a 6-digit code to {email}. Enter it below.', { email: profile?.email ?? '' })} />
               <CodeInput value={code} onChange={setCode} error={error} />
+              <DevCodeBox purpose="confirm" version={resend.submittedAt} />
               {resent ? <NoticeBox tone="info" title="A new code is on its way." /> : null}
             </>
           )}

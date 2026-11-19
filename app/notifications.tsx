@@ -1,6 +1,6 @@
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { ArrowDownLeft, ArrowUpRight, Clock, Gift, Hash, Hexagon, Link2, ShieldAlert, TriangleAlert, UserPlus, type LucideIcon } from 'lucide-react-native';
+import { ArrowDownLeft, ArrowUpRight, Clock, Gift, Hash, Hexagon, KeyRound, Link2, ShieldAlert, Smartphone, TriangleAlert, UserPlus, type LucideIcon } from 'lucide-react-native';
 
 import { BackHeader, QueryState, type ActivityTone } from '@/components/ui';
 import type { AppNotification, NotificationKind } from '@/lib/api';
@@ -63,6 +63,16 @@ const look: Record<NotificationKind, { icon: LucideIcon; tone: ActivityTone; tit
     icon: Hexagon, tone: 'blue',
     title: 'Package active',
     body: 'Your {tier} package is active. Start sharing your link!',
+  },
+  withdrawNumberChanged: {
+    icon: Smartphone, tone: 'danger',
+    title: 'Withdrawal number changed',
+    body: 'Withdrawals now go to {method} {number}. If this wasn’t you, contact support right away.',
+  },
+  pinChanged: {
+    icon: KeyRound, tone: 'danger',
+    title: 'Transaction PIN changed',
+    body: 'Your PIN was changed. If this wasn’t you, contact support right away.',
   },
 };
 

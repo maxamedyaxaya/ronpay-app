@@ -10,10 +10,14 @@ import type {
   LeaderPeriod,
   Leaderboard,
   OwnedPackage,
+  PaymentReport,
   Profile,
+  ProfileUpdate,
+  SetPinRequest,
   Team,
   Tx,
   Wallet,
+  WithdrawNumberRequest,
   WithdrawRequest,
 } from '../types';
 import { payInviteRewardOnFirstPurchase } from './auth';
@@ -174,8 +178,100 @@ export async function getConfig(): Promise<Config> {
 
 export async function getProfile(): Promise<Profile> {
   await delay();
-  const { pin: _pin, ...profile } = db.profile;
-  return profile;
+  return profileOut();
+}
+
+/** The profile as the app sees it: never the PIN itself. */
+function profileOut(): Profile {
+  const { pin, pinTries: _tries, pinLockedUntil: _lock, ...rest } = db.profile;
+  return { ...rest, hasPin: pin !== null };
+}
+
+// ---------- Account & security (Profile tab) ----------
+
+const PIN_TRIES = 5;
+const PIN_LOCK_MINUTES = 15;
+
+/** Checks the transaction PIN. 5 wrong in a row lock it for 15 minutes. */
+function checkPin(pin: string) {
+  const p = db.profile;
+  if (!p.pin) throw new ApiError('PIN_NOT_SET', 'Set a transaction PIN first');
+  if (p.pinLockedUntil && p.pinLockedUntil > new Date()) {
+    throw new ApiError('PIN_LOCKED', 'Too many wrong PINs', { until: p.pinLockedUntil.toISOString() });
+  }
+  if (pin !== p.pin) {
+    p.pinTries += 1;
+    if (p.pinTries >= PIN_TRIES) {
+      p.pinTries = 0;
+      p.pinLockedUntil = new Date(Date.now() + PIN_LOCK_MINUTES * 60_000);
+      throw new ApiError('PIN_LOCKED', 'Too many wrong PINs', { until: p.pinLockedUntil.toISOString() });
+    }
+    throw new ApiError('WRONG_PIN', 'Wrong PIN', { left: PIN_TRIES - p.pinTries });
+  }
+  p.pinTries = 0;
+  p.pinLockedUntil = null;
+}
+
+const initialsOf = (name: string) => {
+  const parts = name.split(' ');
+  return ((parts[0]?.[0] ?? '') + (parts.length > 1 ? parts[parts.length - 1][0] : '')).toUpperCase();
+};
+
+export async function updateProfile(update: ProfileUpdate): Promise<Profile> {
+  await delay();
+  const p = db.profile;
+  if (update.name !== undefined) {
+    const name = update.name.trim().replace(/\s+/g, ' ');
+    if (name.length < 2 || name.length > 60) throw new ApiError('INVALID_INPUT', 'Enter your full name');
+    p.name = name;
+    p.initials = initialsOf(name);
+  }
+  if (update.nickname !== undefined) {
+    const nick = update.nickname?.trim() || null;
+    if (nick && (nick.length < 2 || nick.length > 20)) throw new ApiError('INVALID_INPUT', 'Nicknames have 2 to 20 characters');
+    p.nickname = nick;
+    if (!nick) p.useNickname = false;
+  }
+  if (update.useNickname !== undefined) {
+    if (update.useNickname && !p.nickname) throw new ApiError('INVALID_INPUT', 'Set a nickname first');
+    p.useNickname = update.useNickname;
+  }
+  if (update.pushEnabled !== undefined) p.pushEnabled = update.pushEnabled;
+  return profileOut();
+}
+
+/** Where withdrawals are sent. Needs the PIN, and the member is told (security notice). */
+export async function setWithdrawNumber(req: WithdrawNumberRequest): Promise<Profile> {
+  await delay();
+  checkPin(req.pin);
+  const method = db.depositAccounts.mobile.find((m) => m.key === req.method);
+  const digits = req.number.replace(/\D/g, '');
+  if (!method || digits.length < 7 || digits.length > 15) throw new ApiError('INVALID_INPUT', 'Enter a valid number');
+  db.profile.withdrawMethod = method.name;
+  db.profile.withdrawNumber = req.number.trim().replace(/\s+/g, ' ');
+  notify({ kind: 'withdrawNumberChanged', values: { method: method.name, number: `••• ${digits.slice(-4)}` } });
+  return profileOut();
+}
+
+/** Set the first PIN, or change it (then the current PIN is needed). */
+export async function setPin(req: SetPinRequest): Promise<Profile> {
+  await delay();
+  if (db.profile.pin) checkPin(req.currentPin ?? '');
+  if (!/^\d{4}$/.test(req.newPin)) throw new ApiError('INVALID_INPUT', 'The PIN has 4 digits');
+  const changed = db.profile.pin !== null;
+  db.profile.pin = req.newPin;
+  if (changed) notify({ kind: 'pinChanged', values: {} });
+  return profileOut();
+}
+
+/** "Report a payment problem": kept for the admin's Support page. */
+export async function reportProblem(req: PaymentReport): Promise<{ id: string }> {
+  await delay();
+  const message = req.message.trim();
+  if (message.length < 10 || message.length > 1000) throw new ApiError('INVALID_INPUT', 'Describe the problem in a few words');
+  const id = db.nextId('r');
+  db.reports.push({ id, kind: req.kind, reference: req.reference?.trim() || undefined, message, at: new Date() });
+  return { id };
 }
 
 export async function getWallet(): Promise<Wallet> {
@@ -309,7 +405,8 @@ export function submitDeposit(req: DepositRequest, idempotencyKey: string): Prom
 export function requestWithdrawal(req: WithdrawRequest, idempotencyKey: string): Promise<{ id: string }> {
   return once(idempotencyKey, () => {
     if (!db.profile.emailConfirmed) throw new ApiError('EMAIL_NOT_CONFIRMED', 'Confirm your email first');
-    if (req.pin !== db.profile.pin) throw new ApiError('WRONG_PIN', 'Wrong PIN');
+    if (!db.profile.withdrawNumber || !db.profile.withdrawMethod) throw new ApiError('NO_WITHDRAW_NUMBER', 'Add a withdrawal number first');
+    checkPin(req.pin);
     if (req.amount < db.withdraw.minimum) throw new ApiError('BELOW_MINIMUM', 'Below the minimum', { minimum: db.withdraw.minimum });
     const today = dayKey(new Date());
     const usedToday = sum(
@@ -324,10 +421,11 @@ export function requestWithdrawal(req: WithdrawRequest, idempotencyKey: string):
     }
     const now = new Date();
     const id = db.nextId('w');
+    const method = db.profile.withdrawMethod;
     const last4 = db.profile.withdrawNumber.replace(/\D/g, '').slice(-4);
-    db.withdrawals.push({ id, method: db.profile.withdrawMethod, number: `••• ${last4}`, amount: req.amount, status: 'PENDING', at: now });
+    db.withdrawals.push({ id, method, number: `••• ${last4}`, amount: req.amount, status: 'PENDING', at: now });
     db.ledger.push({ id: db.nextId('l'), type: 'WITHDRAWAL', amount: -req.amount, at: now, refId: id });
-    notify({ kind: 'withdrawalRequested', values: { method: db.profile.withdrawMethod }, amount: req.amount });
+    notify({ kind: 'withdrawalRequested', values: { method }, amount: req.amount });
     return { id };
   });
 }

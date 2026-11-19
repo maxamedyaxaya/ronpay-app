@@ -13,6 +13,10 @@ export type Settings = {
   packageLinkSlots: number;
   /** `invite_reward_amount`. */
   inviteReward: bigint;
+  /** WhatsApp number for member support, international format without + (admin-editable). */
+  supportWhatsApp: string;
+  /** Invite link of the members' WhatsApp group (admin-editable). */
+  whatsappGroupUrl: string;
 };
 
 export type CatalogItem = { tier: TierKey; price: bigint };
@@ -37,9 +41,25 @@ export type Profile = {
   initials: string;
   email: string;
   emailConfirmed: boolean;
-  withdrawMethod: string;
-  withdrawNumber: string;
+  /** Shown on the leaderboard instead of the real name when `useNickname` is on (CLAUDE.md §4.8). */
+  nickname: string | null;
+  useNickname: boolean;
+  pushEnabled: boolean;
+  /** Mobile money name, e.g. "Zaad". Both null until the member adds a withdrawal number. */
+  withdrawMethod: string | null;
+  withdrawNumber: string | null;
+  /** Whether a transaction PIN is set. The PIN itself never leaves the server. */
+  hasPin: boolean;
 };
+
+export type ProfileUpdate = Partial<Pick<Profile, 'name' | 'nickname' | 'useNickname' | 'pushEnabled'>>;
+
+export type WithdrawNumberRequest = { method: MobileMethod; number: string; pin: string };
+
+/** Change the PIN (`currentPin` needed when one is already set). */
+export type SetPinRequest = { currentPin?: string; newPin: string };
+
+export type PaymentReport = { kind: 'deposit' | 'withdrawal'; reference?: string; message: string };
 
 export type OwnedPackage = {
   id: string;
@@ -134,7 +154,9 @@ export type NotificationKind =
   | 'withdrawalRequested'
   | 'depositApproved'
   | 'newLogin'
-  | 'packageActive';
+  | 'packageActive'
+  | 'withdrawNumberChanged'
+  | 'pinChanged';
 
 export type AppNotification = {
   id: string;

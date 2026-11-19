@@ -73,6 +73,11 @@ export default function RootLayout() {
           <Stack.Screen name="notifications" />
           <Stack.Screen name="package/[id]" />
           <Stack.Screen name="confirm-email" />
+          <Stack.Screen name="account/details" />
+          <Stack.Screen name="account/withdraw-number" />
+          <Stack.Screen name="account/pin" />
+          <Stack.Screen name="account/report" />
+          <Stack.Screen name="account/help" />
         </Stack.Protected>
         {/* Welcome, sign-up, log-in, forgot password: only when logged out. */}
         <Stack.Protected guard={!signedIn}>

@@ -7,6 +7,7 @@ import { Lock, Mail } from 'lucide-react-native';
 
 import { AuthTitle } from '@/components/auth/AuthParts';
 import { CodeInput, codeErrorText } from '@/components/auth/CodeInput';
+import { DevCodeBox } from '@/components/auth/DevCodeBox';
 import { BackHeader, Button, Input, NoticeBox } from '@/components/ui';
 import { authApi, isApiError } from '@/lib/api';
 import { emailSchema, fieldErrors, resetSchema } from '@/lib/validation';
@@ -78,6 +79,7 @@ export default function ForgotPasswordScreen() {
             <View className="gap-4">
               <NoticeBox tone="info" title={format('If this email is registered, we sent a code to {email}. It is valid for 15 minutes.', { email: sentTo })} />
               <CodeInput value={code} onChange={setCode} error={errors.code} />
+              <DevCodeBox purpose="reset" email={sentTo} version={request.submittedAt} />
               <Input
                 label="New password"
                 icon={Lock}

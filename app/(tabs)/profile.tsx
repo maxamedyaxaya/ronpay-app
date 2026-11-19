@@ -1,22 +1,23 @@
 import { useState } from 'react';
-import { Image, Pressable, ScrollView, Text, View } from 'react-native';
+import { Image, Linking, Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useRouter } from 'expo-router';
 import { LogOut } from 'lucide-react-native';
 
 import { EmailBanner } from '@/components/auth/EmailBanner';
 import { ListGroup, ListRow, ToggleRow } from '@/components/ui';
 import { authApi } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
-import { useProfile } from '@/lib/api/hooks';
+import { useConfig, useProfile, useUpdateProfile } from '@/lib/api/hooks';
 import { colors } from '@/lib/theme';
 import whatsappLogo from '@/assets/whatsapp.png';
 
 // Design reference: docs/RoonPay-UI-Design-v1.1.pdf, page 14 (right).
-// Rows without a screen yet have no onPress; they get wired up as those screens are built.
 export default function ProfileScreen() {
+  const router = useRouter();
   const p = useProfile().data;
-  const [push, setPush] = useState(true);
-  const [nickname, setNickname] = useState(false);
+  const settings = useConfig().data?.settings;
+  const update = useUpdateProfile();
   const signOut = useAuth((a) => a.signOut);
   const [busy, setBusy] = useState(false);
 
@@ -46,28 +47,45 @@ export default function ProfileScreen() {
         <EmailBanner />
 
         <ListGroup title="Account & security">
-          <ListRow title="Personal details" onPress={() => undefined} />
-          <ListRow title="Withdrawal number" subtitle={p ? `${p.withdrawMethod} · ${p.withdrawNumber}` : undefined} onPress={() => undefined} />
-          <ListRow title="Transaction PIN" subtitle="Asked before every withdrawal" onPress={() => undefined} />
+          <ListRow title="Personal details" subtitle={p?.nickname ? `Nickname: ${p.nickname}` : undefined} onPress={() => router.push('/account/details')} />
+          <ListRow
+            title="Withdrawal number"
+            subtitle={p ? (p.withdrawNumber ? `${p.withdrawMethod} · ${p.withdrawNumber}` : 'Not added yet') : undefined}
+            onPress={() => router.push('/account/withdraw-number')}
+          />
+          <ListRow
+            title="Transaction PIN"
+            subtitle={p ? (p.hasPin ? 'Asked before every withdrawal' : 'Not set yet') : undefined}
+            onPress={() => router.push('/account/pin')}
+          />
           <ListRow title="Log out of all devices" onPress={busy ? undefined : () => void logOutAll()} divider={false} />
         </ListGroup>
 
         <ListGroup title="Preferences">
-          <ToggleRow title="Push notifications" subtitle="Money events always notify" value={push} onValueChange={setPush} />
+          <ToggleRow
+            title="Push notifications"
+            subtitle="Money events always notify"
+            value={p?.pushEnabled ?? true}
+            onValueChange={(v) => update.mutate({ pushEnabled: v })}
+          />
           <ToggleRow
             title="Use nickname on leaderboard"
             subtitle="Hide your real name"
-            value={nickname}
-            onValueChange={setNickname}
+            value={p?.useNickname ?? false}
+            // No nickname yet: open Personal details to choose one first.
+            onValueChange={(v) => (v && !p?.nickname ? router.push('/account/details') : update.mutate({ useNickname: v }))}
             divider={false}
           />
         </ListGroup>
 
         <ListGroup title="Help">
-          <ListRow title="Support chat" onPress={() => undefined} />
-          <ListRow title="WhatsApp support" onPress={() => undefined} />
-          <ListRow title="Report a payment problem" onPress={() => undefined} />
-          <ListRow title="FAQ, Terms & Privacy" onPress={() => undefined} divider={false} />
+          <ListRow
+            title="WhatsApp support"
+            subtitle="Chat with the Ronpay team"
+            onPress={settings ? () => void Linking.openURL(`https://wa.me/${settings.supportWhatsApp}`) : undefined}
+          />
+          <ListRow title="Report a payment problem" onPress={() => router.push('/account/report')} />
+          <ListRow title="FAQ, Terms & Privacy" onPress={() => router.push('/account/help')} divider={false} />
         </ListGroup>
 
         {/* WhatsApp logo from the asset the owner supplied (CLAUDE.md §7: never redraw it). */}
@@ -79,7 +97,12 @@ export default function ProfileScreen() {
             <Text className="font-sans-bold text-[15px] text-ink">Join the WhatsApp group</Text>
             <Text className="font-sans text-xs text-muted">News, tips and help from the Ronpay team</Text>
           </View>
-          <Pressable accessibilityRole="button" accessibilityLabel="Join the WhatsApp group" className="min-h-touch justify-center">
+          <Pressable
+            onPress={settings ? () => void Linking.openURL(settings.whatsappGroupUrl) : undefined}
+            accessibilityRole="button"
+            accessibilityLabel="Join the WhatsApp group"
+            className="min-h-touch justify-center"
+          >
             <View className="rounded-xl bg-success px-4 py-2">
               <Text className="font-sans-bold text-[13px] text-bg">Join</Text>
             </View>

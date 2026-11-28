@@ -2,7 +2,6 @@ import { Text, View } from 'react-native';
 import { Bell } from 'lucide-react-native';
 
 import { IconButton } from '@/components/ui';
-import { useStrings } from '@/lib/i18n';
 import { colors } from '@/lib/theme';
 
 export type HomeHeaderProps = {
@@ -13,7 +12,6 @@ export type HomeHeaderProps = {
 };
 
 export function HomeHeader({ initials, name, unread, onNotifications }: HomeHeaderProps) {
-  const s = useStrings();
 
   return (
     <View className="flex-row items-center gap-3">
@@ -21,13 +19,13 @@ export function HomeHeader({ initials, name, unread, onNotifications }: HomeHead
         <Text className="font-sans-bold text-[15px] text-blue">{initials}</Text>
       </View>
       <View className="flex-1">
-        <Text className="font-sans text-[13px] text-muted">{s.home.welcome}</Text>
+        <Text className="font-sans text-[13px] text-muted">Welcome</Text>
         <Text className="font-sans-bold text-lg text-ink" numberOfLines={1}>
           {name}
         </Text>
       </View>
       <IconButton
-        accessibilityLabel={unread ? s.home.notificationsUnread : s.home.notifications}
+        accessibilityLabel={unread ? 'Notifications, you have unread messages' : 'Notifications'}
         onPress={onNotifications}
         badge={unread}
       >

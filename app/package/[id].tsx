@@ -5,10 +5,10 @@ import {
   View,
   useWindowDimensions,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
-import { useLocalSearchParams, useRouter } from "expo-router";
-import QRCode from "react-native-qrcode-svg";
-import { Share2 } from "lucide-react-native";
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import QRCode from 'react-native-qrcode-svg';
+import { Share2 } from 'lucide-react-native';
 
 import {
   BackHeader,
@@ -18,13 +18,14 @@ import {
   PackageCard,
   QueryState,
 } from "@/components/ui";
-import { isApiError, type Config, type OwnedPackage } from "@/lib/api";
-import { both, useConfig, usePackage } from "@/lib/api/hooks";
-import { shortDate } from "@/lib/dates";
-import { cn } from "@/lib/cn";
-import { format, useStrings } from "@/lib/i18n";
-import { formatUsd, percentOf } from "@/lib/money";
-import { colors } from "@/lib/theme";
+import { isApiError, type Config, type OwnedPackage } from '@/lib/api';
+import { both, useConfig, usePackage } from '@/lib/api/hooks';
+import { shortDate } from '@/lib/dates';
+import { cn } from '@/lib/cn';
+import { formatUsd, percentOf } from '@/lib/money';
+import { colors } from '@/lib/theme';
+import { format } from '@/lib/format';
+import { TIER_NAMES } from '@/lib/labels';
 
 function SectionTitle({ children }: { children: string }) {
   return (
@@ -40,7 +41,6 @@ function SectionTitle({ children }: { children: string }) {
 // One owned package with its package link (CLAUDE.md §4.5.2). Opened from the Home slider and
 // Team → My package links. This screen only shows money; it never moves it.
 export default function PackageDetailScreen() {
-  const s = useStrings();
   const { id } = useLocalSearchParams<{ id: string }>();
   const pkg = usePackage(id);
   const config = useConfig();
@@ -49,8 +49,8 @@ export default function PackageDetailScreen() {
     return (
       <SafeAreaView className="flex-1 bg-bg" edges={["top", "bottom"]}>
         <View className="gap-4 px-4 pt-3">
-          <BackHeader title={s.packageDetail.title} />
-          <NoticeBox tone="warning" title={s.packageDetail.notFound} />
+          <BackHeader title="Package details" />
+          <NoticeBox tone="warning" title="This package was not found." />
         </View>
       </SafeAreaView>
     );
@@ -66,13 +66,11 @@ export default function PackageDetailScreen() {
 }
 
 function PackageBody({ p, config }: { p: OwnedPackage; config: Config }) {
-  const s = useStrings();
-  const t = s.packageDetail;
   const router = useRouter();
   const { width: screen } = useWindowDimensions();
   const { packageLinkRewardPercent: percent, packageLinkSlots: total } =
     config.settings;
-  const tier = s.tiers[p.tier];
+  const tier = TIER_NAMES[p.tier];
   const used = Math.min(p.buyers.length, total);
   const full = used >= total;
   const perSale = percentOf(p.price, percent);
@@ -82,14 +80,14 @@ function PackageBody({ p, config }: { p: OwnedPackage; config: Config }) {
 
   const share = () =>
     Share.share({
-      message: format(s.team.shareMessage, { name: tier, url: p.url }),
+      message: format('Join me on RoomPay and get the {name} package: {url}', { name: tier, url: p.url }),
     }).catch(() => undefined);
 
   const stats = [
-    { label: t.perSale, value: formatUsd(perSale), tone: "text-ink" },
-    { label: t.earned, value: formatUsd(earned), tone: "text-success" },
-    { label: t.remaining, value: formatUsd(max - earned), tone: "text-ink" },
-    { label: t.maxTotal, value: formatUsd(max), tone: "text-gold" },
+    { label: 'Per sale', value: formatUsd(perSale), tone: "text-ink" },
+    { label: 'Earned so far', value: formatUsd(earned), tone: "text-success" },
+    { label: 'Still possible', value: formatUsd(max - earned), tone: "text-ink" },
+    { label: 'Up to', value: formatUsd(max), tone: "text-gold" },
   ];
 
   return (
@@ -98,8 +96,8 @@ function PackageBody({ p, config }: { p: OwnedPackage; config: Config }) {
       showsVerticalScrollIndicator={false}
     >
       <BackHeader
-        title={t.title}
-        subtitle={format(t.boughtOn, { date: shortDate(p.boughtAt) })}
+        title="Package details"
+        subtitle={format('Bought {date}', { date: shortDate(p.boughtAt) })}
       />
 
       <PackageCard
@@ -108,17 +106,17 @@ function PackageBody({ p, config }: { p: OwnedPackage; config: Config }) {
         tier={p.tier}
         name={tier}
         price={price}
-        priceLabel={s.home.priceLabel}
-        reward={{ label: s.home.perReferralLabel, value: formatUsd(perSale) }}
-        maxTotal={{ label: s.home.maxTotalLabel, value: formatUsd(max) }}
-        activeLabel={s.status.active}
+        priceLabel="Price"
+        reward={{ label: 'Per referral', value: formatUsd(perSale) }}
+        maxTotal={{ label: 'Up to', value: formatUsd(max) }}
+        activeLabel="Active"
         slots={{
           used,
           total,
-          label: s.home.slotsLabel,
+          label: 'Package link slots',
           status: full
-            ? s.home.slotsFull
-            : format(s.home.slotsLeft, { count: total - used }),
+            ? 'Full'
+            : format('{count} left', { count: total - used }),
         }}
       />
 
@@ -127,11 +125,11 @@ function PackageBody({ p, config }: { p: OwnedPackage; config: Config }) {
         <>
           <NoticeBox
             tone="warning"
-            title={t.fullTitle}
-            body={format(t.fullBody, { total, tier })}
+            title="This link is full"
+            body={format('All {total} slots are used. Buy {tier} again to get a new link with {total} new slots.', { total, tier })}
           />
           <Button
-            label={format(t.buyAgain, { tier, price })}
+            label={format('Buy {tier} again · {price}', { tier, price })}
             fullWidth
             onPress={() =>
               router.push({ pathname: "/checkout", params: { tier: p.tier } })
@@ -142,14 +140,14 @@ function PackageBody({ p, config }: { p: OwnedPackage; config: Config }) {
         <View className="gap-3 rounded-3xl border border-border bg-surface p-4">
           <View className="gap-1">
             <Text className="font-sans-bold text-[15px] text-ink">
-              {t.linkTitle}
+              Your package link
             </Text>
             <Text className="font-sans text-[13px] text-muted">
-              {format(t.linkBody, { tier, amount: formatUsd(perSale) })}
+              {format('When someone buys {tier} through this link, you earn {amount}.', { tier, amount: formatUsd(perSale) })}
             </Text>
           </View>
           <CopyRow
-            label={t.linkLabel}
+            label="Link"
             value={p.url.replace("https://", "")}
             mono
             numberOfLines={1}
@@ -160,7 +158,7 @@ function PackageBody({ p, config }: { p: OwnedPackage; config: Config }) {
               className="rounded-2xl bg-white p-3"
               accessible
               accessibilityRole="image"
-              accessibilityLabel={format(t.qrA11y, { tier })}
+              accessibilityLabel={format('QR code for your {tier} package link', { tier })}
             >
               <QRCode
                 value={p.url}
@@ -169,13 +167,13 @@ function PackageBody({ p, config }: { p: OwnedPackage; config: Config }) {
                 backgroundColor={colors.white}
               />
             </View>
-            <Text className="font-sans text-xs text-muted">{t.qrTitle}</Text>
+            <Text className="font-sans text-xs text-muted">Scan to open</Text>
           </View>
-          <Button label={t.share} icon={Share2} fullWidth onPress={share} />
+          <Button label="Share link" icon={Share2} fullWidth onPress={share} />
         </View>
       )}
 
-      <SectionTitle>{t.earningsTitle}</SectionTitle>
+      <SectionTitle>Earnings from this link</SectionTitle>
       <View className="flex-row flex-wrap gap-2.5">
         {stats.map((st) => (
           <View
@@ -196,10 +194,10 @@ function PackageBody({ p, config }: { p: OwnedPackage; config: Config }) {
           className="font-sans-bold text-[17px] text-ink"
           accessibilityRole="header"
         >
-          {t.slotsTitle}
+          Slots
         </Text>
         <Text className="font-sans text-xs text-muted">
-          {format(t.slotsNote, { used, total })}
+          {format('{used} of {total} used', { used, total })}
         </Text>
       </View>
       <View className="rounded-3xl border border-border bg-surface px-4">
@@ -214,10 +212,10 @@ function PackageBody({ p, config }: { p: OwnedPackage; config: Config }) {
               )}
               accessible
               accessibilityLabel={[
-                format(t.slotN, { n: i + 1 }),
+                format('Slot {n}', { n: i + 1 }),
                 b
                   ? `${b.name}, ${shortDate(b.at)}, +${formatUsd(perSale)}`
-                  : t.slotOpen,
+                  : 'Open',
               ].join(", ")}
             >
               <View
@@ -243,12 +241,12 @@ function PackageBody({ p, config }: { p: OwnedPackage; config: Config }) {
                   )}
                   numberOfLines={1}
                 >
-                  {b ? b.name : t.slotOpen}
+                  {b ? b.name : 'Open'}
                 </Text>
                 <Text className="font-sans text-xs text-muted">
                   {b
-                    ? `${format(t.slotN, { n: i + 1 })} · ${shortDate(b.at)}`
-                    : t.slotOpenBody}
+                    ? `${format('Slot {n}', { n: i + 1 })} · ${shortDate(b.at)}`
+                    : 'Waiting for a buyer'}
                 </Text>
               </View>
               {b && (
@@ -261,13 +259,13 @@ function PackageBody({ p, config }: { p: OwnedPackage; config: Config }) {
         })}
       </View>
 
-      <SectionTitle>{t.howTitle}</SectionTitle>
+      <SectionTitle>How this link works</SectionTitle>
       <View className="gap-2.5 rounded-3xl border border-border bg-surface p-4">
         {[
-          format(t.how1, { tier }),
-          format(t.how2, { percent, amount: formatUsd(perSale) }),
-          format(t.how3, { total }),
-          t.how4,
+          format('Someone opens your link and buys the {tier} package.', { tier }),
+          format('You get {percent}% of the price ({amount}) for each sale.', { percent, amount: formatUsd(perSale) }),
+          format('Each sale uses one slot. After {total} sales the link stops working.', { total }),
+          'You can’t use your own link.',
         ].map((line, i) => (
           <View key={i} className="flex-row gap-3">
             <View className="h-6 w-6 items-center justify-center rounded-full bg-primary/20">

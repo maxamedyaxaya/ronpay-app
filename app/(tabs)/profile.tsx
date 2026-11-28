@@ -1,21 +1,44 @@
 import { useState } from 'react';
-import { Image, Pressable, ScrollView, Text, View } from 'react-native';
+import { Image, Linking, Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { LogOut } from 'lucide-react-native';
+import { useRouter } from 'expo-router';
+import { ExternalLink, LogOut } from 'lucide-react-native';
 
+import { EmailBanner } from '@/components/auth/EmailBanner';
 import { ListGroup, ListRow, ToggleRow } from '@/components/ui';
-import { useStrings } from '@/lib/i18n';
-import { useProfile } from '@/lib/api/hooks';
+import { authApi, type SocialNetwork } from '@/lib/api';
+import { useAuth } from '@/lib/auth';
+import { useConfig, useProfile, useUpdateProfile } from '@/lib/api/hooks';
 import { colors } from '@/lib/theme';
 import whatsappLogo from '@/assets/whatsapp.png';
 
+const SOCIAL: { key: SocialNetwork; name: string }[] = [
+  { key: 'facebook', name: 'Facebook' },
+  { key: 'tiktok', name: 'TikTok' },
+  { key: 'instagram', name: 'Instagram' },
+  { key: 'youtube', name: 'YouTube' },
+  { key: 'x', name: 'X' },
+  { key: 'telegram', name: 'Telegram' },
+];
+
 // Design reference: docs/RoonPay-UI-Design-v1.1.pdf, page 14 (right).
-// Rows without a screen yet have no onPress; they get wired up as those screens are built.
 export default function ProfileScreen() {
-  const s = useStrings();
+  const router = useRouter();
   const p = useProfile().data;
-  const [push, setPush] = useState(true);
-  const [nickname, setNickname] = useState(false);
+  const settings = useConfig().data?.settings;
+  const update = useUpdateProfile();
+  const signOut = useAuth((a) => a.signOut);
+  const [busy, setBusy] = useState(false);
+
+  // Ends every session of this member (all phones), then this one.
+  async function logOutAll() {
+    setBusy(true);
+    try {
+      await authApi.logOutAll();
+    } finally {
+      await signOut();
+    }
+  }
 
   return (
     <SafeAreaView className="flex-1 bg-bg" edges={['top']}>
@@ -30,30 +53,66 @@ export default function ProfileScreen() {
           </View>
         </View>
 
-        <ListGroup title={s.profile.accountSecurity}>
-          <ListRow title={s.profile.personalDetails} onPress={() => undefined} />
-          <ListRow title={s.profile.withdrawalNumber} subtitle={p ? `${p.withdrawMethod} · ${p.withdrawNumber}` : undefined} onPress={() => undefined} />
-          <ListRow title={s.profile.pin} subtitle={s.profile.pinSub} onPress={() => undefined} />
-          <ListRow title={s.profile.logoutAll} onPress={() => undefined} divider={false} />
+        <EmailBanner />
+
+        <ListGroup title="Account & security">
+          <ListRow title="Personal details" subtitle={p?.nickname ? `Nickname: ${p.nickname}` : undefined} onPress={() => router.push('/account/details')} />
+          <ListRow
+            title="Withdrawal number"
+            subtitle={p ? (p.withdrawNumber ? `${p.withdrawMethod} · ${p.withdrawNumber}` : 'Not added yet') : undefined}
+            onPress={() => router.push('/account/withdraw-number')}
+          />
+          <ListRow
+            title="Transaction PIN"
+            subtitle={p ? (p.hasPin ? 'Asked before every withdrawal' : 'Not set yet') : undefined}
+            onPress={() => router.push('/account/pin')}
+          />
+          <ListRow title="Log out of all devices" onPress={busy ? undefined : () => void logOutAll()} divider={false} />
         </ListGroup>
 
-        <ListGroup title={s.profile.preferences}>
-          <ToggleRow title={s.profile.push} subtitle={s.profile.pushSub} value={push} onValueChange={setPush} />
+        <ListGroup title="Preferences">
           <ToggleRow
-            title={s.profile.nickname}
-            subtitle={s.profile.nicknameSub}
-            value={nickname}
-            onValueChange={setNickname}
+            title="Push notifications"
+            subtitle="Money events always notify"
+            value={p?.pushEnabled ?? true}
+            onValueChange={(v) => update.mutate({ pushEnabled: v })}
+          />
+          <ToggleRow
+            title="Use nickname on leaderboard"
+            subtitle="Hide your real name"
+            value={p?.useNickname ?? false}
+            // No nickname yet: open Personal details to choose one first.
+            onValueChange={(v) => (v && !p?.nickname ? router.push('/account/details') : update.mutate({ useNickname: v }))}
             divider={false}
           />
         </ListGroup>
 
-        <ListGroup title={s.profile.help}>
-          <ListRow title={s.profile.supportChat} onPress={() => undefined} />
-          <ListRow title={s.profile.whatsappSupport} onPress={() => undefined} />
-          <ListRow title={s.profile.reportProblem} onPress={() => undefined} />
-          <ListRow title={s.profile.legal} onPress={() => undefined} divider={false} />
+        <ListGroup title="Help">
+          <ListRow
+            title="WhatsApp support"
+            subtitle="Chat with the RoomPay team"
+            onPress={settings ? () => void Linking.openURL(`https://wa.me/${settings.supportWhatsApp}`) : undefined}
+          />
+          <ListRow title="Report a payment problem" onPress={() => router.push('/account/report')} />
+          <ListRow title="FAQ, Terms & Privacy" onPress={() => router.push('/account/help')} divider={false} />
         </ListGroup>
+
+        {/* Admin-set links; a network with no link is hidden. Official logos can be added here
+            from each brand's own asset files (CLAUDE.md §7: never redraw a brand logo). */}
+        {settings && SOCIAL.some((n) => settings.social[n.key]) ? (
+          <ListGroup title="Follow us">
+            {SOCIAL.filter((n) => settings.social[n.key]).map((n, i, all) => (
+              <ListRow
+                key={n.key}
+                title={n.name}
+                subtitle={`RoomPay on ${n.name}`}
+                right={<ExternalLink size={16} color={colors.muted} />}
+                onPress={() => void Linking.openURL(settings.social[n.key])}
+                divider={i < all.length - 1}
+              />
+            ))}
+          </ListGroup>
+        ) : null}
 
         {/* WhatsApp logo from the asset the owner supplied (CLAUDE.md §7: never redraw it). */}
         <View className="flex-row items-center gap-3 rounded-3xl border border-success/30 bg-success/10 p-4">
@@ -61,22 +120,32 @@ export default function ProfileScreen() {
             <Image source={whatsappLogo} className="h-6 w-6" resizeMode="contain" accessibilityIgnoresInvertColors />
           </View>
           <View className="flex-1">
-            <Text className="font-sans-bold text-[15px] text-ink">{s.profile.groupTitle}</Text>
-            <Text className="font-sans text-xs text-muted">{s.profile.groupBody}</Text>
+            <Text className="font-sans-bold text-[15px] text-ink">Join the WhatsApp group</Text>
+            <Text className="font-sans text-xs text-muted">News, tips and help from the RoomPay team</Text>
           </View>
-          <Pressable accessibilityRole="button" accessibilityLabel={s.profile.groupTitle} className="min-h-touch justify-center">
+          <Pressable
+            onPress={settings ? () => void Linking.openURL(settings.whatsappGroupUrl) : undefined}
+            accessibilityRole="button"
+            accessibilityLabel="Join the WhatsApp group"
+            className="min-h-touch justify-center"
+          >
             <View className="rounded-xl bg-success px-4 py-2">
-              <Text className="font-sans-bold text-[13px] text-bg">{s.profile.join}</Text>
+              <Text className="font-sans-bold text-[13px] text-bg">Join</Text>
             </View>
           </Pressable>
         </View>
 
         <Pressable
           accessibilityRole="button"
+          disabled={busy}
+          onPress={() => {
+            setBusy(true);
+            void signOut();
+          }}
           className="min-h-touch flex-row items-center justify-center gap-2 rounded-2xl border border-danger/30 bg-danger/10 py-3.5 active:opacity-80"
         >
           <LogOut size={17} color={colors.danger} />
-          <Text className="font-sans-bold text-[15px] text-danger">{s.profile.logout}</Text>
+          <Text className="font-sans-bold text-[15px] text-danger">Log out</Text>
         </Pressable>
       </ScrollView>
     </SafeAreaView>

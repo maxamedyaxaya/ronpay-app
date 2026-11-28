@@ -3,7 +3,6 @@ import { Pressable, Text, TextInput, View, type TextInputProps } from 'react-nat
 import { Eye, EyeOff, type LucideIcon } from 'lucide-react-native';
 
 import { cn } from '@/lib/cn';
-import { useStrings } from '@/lib/i18n';
 import { colors } from '@/lib/theme';
 
 export type InputProps = Omit<TextInputProps, 'className' | 'style' | 'placeholderTextColor'> & {
@@ -30,7 +29,6 @@ export function Input({
   onBlur,
   ...rest
 }: InputProps) {
-  const s = useStrings();
   const [focused, setFocused] = useState(false);
   const [hidden, setHidden] = useState(true);
 
@@ -63,7 +61,7 @@ export function Input({
           <Pressable
             onPress={() => setHidden((h) => !h)}
             accessibilityRole="button"
-            accessibilityLabel={hidden ? s.common.showPassword : s.common.hidePassword}
+            accessibilityLabel={hidden ? 'Show password' : 'Hide password'}
             hitSlop={8}
             className="-mr-3 min-h-touch min-w-touch items-center justify-center"
           >

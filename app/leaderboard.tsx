@@ -6,9 +6,10 @@ import { BackHeader, HexBadge, QueryState, Segmented } from '@/components/ui';
 import type { Leader, Leaderboard, LeaderPeriod } from '@/lib/api';
 import { useLeaderboard, useProfile } from '@/lib/api/hooks';
 import { cn } from '@/lib/cn';
-import { format, useStrings } from '@/lib/i18n';
 import { formatUsd } from '@/lib/money';
 import type { TierKey } from '@/lib/theme';
+import { format } from '@/lib/format';
+import { TIER_NAMES } from '@/lib/labels';
 
 const tierText: Record<TierKey, string> = {
   bronze: 'border-tier-bronze',
@@ -34,12 +35,11 @@ const podiumHeight: Record<number, string> = { 1: 'h-32', 2: 'h-28', 3: 'h-24' }
 // Money shown is what each member earned from invites (CLAUDE.md §4.8), sent by the API.
 
 function Podium({ l }: { l: Leader }) {
-  const s = useStrings();
   return (
     <View
       className="flex-1 items-center justify-end gap-2"
       accessible
-      accessibilityLabel={format(s.leaderboard.rankA11y, { rank: l.rank, name: l.name, count: l.invites, amount: formatUsd(l.earned) })}
+      accessibilityLabel={format('Rank {rank}, {name}, {count} invites, {amount}', { rank: l.rank, name: l.name, count: l.invites, amount: formatUsd(l.earned) })}
     >
       <View>
         <View className={cn('h-14 w-14 items-center justify-center rounded-2xl border-2 bg-surface', tierText[medal[l.rank]])}>
@@ -62,7 +62,7 @@ function Podium({ l }: { l: Leader }) {
         )}
       >
         <Text className="font-sans-extrabold text-2xl text-ink">{l.invites}</Text>
-        <Text className="font-sans text-[11px] text-muted">{s.leaderboard.invitesLabel}</Text>
+        <Text className="font-sans text-[11px] text-muted">invites</Text>
         <Text className="mt-0.5 font-sans-bold text-xs text-success">{formatUsd(l.earned)}</Text>
       </View>
     </View>
@@ -71,7 +71,6 @@ function Podium({ l }: { l: Leader }) {
 
 // Design reference: docs/RoonPay-UI-Design-v1.1.pdf, page 11 (right).
 export default function LeaderboardScreen() {
-  const s = useStrings();
   const [period, setPeriod] = useState<LeaderPeriod>('month');
   const query = useLeaderboard(period);
   const initials = useProfile().data?.initials ?? '';
@@ -79,14 +78,14 @@ export default function LeaderboardScreen() {
   return (
     <SafeAreaView className="flex-1 bg-bg" edges={['top', 'bottom']}>
       <View className="gap-4 px-4 pt-3">
-        <BackHeader title={s.leaderboard.title} subtitle={s.leaderboard.subtitle} />
+        <BackHeader title="Leaderboard" subtitle="Ranked by friends invited from your link" />
         <Segmented<LeaderPeriod>
           value={period}
           onChange={setPeriod}
           options={[
-            { key: 'week', label: s.leaderboard.week },
-            { key: 'month', label: s.leaderboard.month },
-            { key: 'all', label: s.leaderboard.all },
+            { key: 'week', label: 'This week' },
+            { key: 'month', label: 'This month' },
+            { key: 'all', label: 'All time' },
           ]}
         />
       </View>
@@ -96,7 +95,6 @@ export default function LeaderboardScreen() {
 }
 
 function Board({ board, initials }: { board: Leaderboard; initials: string }) {
-  const s = useStrings();
   const byRank = (r: number) => board.leaders.find((l) => l.rank === r);
   const top3 = [byRank(2), byRank(1), byRank(3)].filter((l): l is Leader => Boolean(l));
   const rest = board.leaders.filter((l) => l.rank > 3);
@@ -116,7 +114,7 @@ function Board({ board, initials }: { board: Leaderboard; initials: string }) {
               key={l.rank}
               className={cn('flex-row items-center gap-3 py-3', i < rest.length - 1 && 'border-b border-border')}
               accessible
-              accessibilityLabel={format(s.leaderboard.rankA11y, { rank: l.rank, name: l.name, count: l.invites, amount: formatUsd(l.earned) })}
+              accessibilityLabel={format('Rank {rank}, {name}, {count} invites, {amount}', { rank: l.rank, name: l.name, count: l.invites, amount: formatUsd(l.earned) })}
             >
               <Text className="w-6 text-center font-sans-bold text-[13px] text-muted">{l.rank}</Text>
               <View className="h-10 w-10 items-center justify-center rounded-xl bg-border">
@@ -128,7 +126,7 @@ function Board({ board, initials }: { board: Leaderboard; initials: string }) {
                 </Text>
                 <View className="flex-row items-center gap-1.5">
                   <View className={cn('h-2 w-2 rounded-full', tierDot[l.tier])} />
-                  <Text className="font-sans text-xs text-muted">{s.tiers[l.tier]}</Text>
+                  <Text className="font-sans text-xs text-muted">{TIER_NAMES[l.tier]}</Text>
                 </View>
               </View>
               <View className="items-end">
@@ -145,15 +143,15 @@ function Board({ board, initials }: { board: Leaderboard; initials: string }) {
         <View
           className="flex-row items-center gap-3 rounded-2xl bg-primary px-4 py-3"
           accessible
-          accessibilityLabel={`#${board.me.rank}, ${s.leaderboard.you}, ${format(s.leaderboard.youBody, { count: board.me.toTop, top: 20 })}, ${board.me.invites}, ${formatUsd(board.me.earned)}`}
+          accessibilityLabel={`#${board.me.rank}, ${'You'}, ${format('{count} more invites to reach the top {top}', { count: board.me.toTop, top: 20 })}, ${board.me.invites}, ${formatUsd(board.me.earned)}`}
         >
           <Text className="font-sans-extrabold text-[15px] text-white">#{board.me.rank}</Text>
           <View className="h-9 w-9 items-center justify-center rounded-xl bg-white/20">
             <Text className="font-sans-bold text-[13px] text-white">{initials}</Text>
           </View>
           <View className="flex-1">
-            <Text className="font-sans-bold text-[15px] text-white">{s.leaderboard.you}</Text>
-            <Text className="font-sans text-xs text-white/80">{format(s.leaderboard.youBody, { count: board.me.toTop, top: 20 })}</Text>
+            <Text className="font-sans-bold text-[15px] text-white">You</Text>
+            <Text className="font-sans text-xs text-white/80">{format('{count} more invites to reach the top {top}', { count: board.me.toTop, top: 20 })}</Text>
           </View>
           <View className="items-end">
             <Text className="font-sans-extrabold text-base text-white">{board.me.invites}</Text>

@@ -10,7 +10,20 @@ export type ApiErrorCode =
   | 'NO_ACTIVE_PACKAGE'
   | 'INVALID_INPUT'
   | 'NOT_FOUND'
-  | 'NOT_AVAILABLE';
+  | 'NOT_AVAILABLE'
+  | 'UNAUTHENTICATED'
+  | 'EMAIL_TAKEN'
+  | 'INVALID_CREDENTIALS'
+  | 'INVALID_CODE'
+  | 'CODE_EXPIRED'
+  | 'TOO_MANY_TRIES'
+  | 'RATE_LIMITED'
+  | 'SELF_INVITE'
+  | 'INVITE_NOT_FOUND'
+  | 'PIN_NOT_SET'
+  | 'PIN_LOCKED'
+  | 'NO_WITHDRAW_NUMBER'
+  | 'NO_FREE_SLOTS';
 
 export class ApiError extends Error {
   constructor(

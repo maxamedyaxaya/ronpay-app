@@ -1,4 +1,4 @@
-import { Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import type { LucideIcon } from 'lucide-react-native';
 
 import { cn } from '@/lib/cn';
@@ -28,6 +28,8 @@ export type ActivityRowProps = {
   /** Small status under the amount, e.g. "Credited", "Pending". */
   status?: string;
   statusTone?: 'success' | 'gold' | 'danger' | 'muted';
+  /** Makes the row tappable (e.g. opens the transaction receipt). */
+  onPress?: () => void;
 };
 
 const statusText = { success: 'text-success', gold: 'text-gold', danger: 'text-danger', muted: 'text-muted' } as const;
@@ -43,12 +45,17 @@ export function ActivityRow({
   divider = true,
   status,
   statusTone = 'success',
+  onPress,
 }: ActivityRowProps) {
   const t = tones[tone];
+  const Row = onPress ? Pressable : View;
   return (
-    <View
-      className={cn('flex-row items-center gap-3 py-3.5', divider && 'border-b border-border')}
+    <Row
+      onPress={onPress}
+      className={cn('flex-row items-center gap-3 py-3.5', divider && 'border-b border-border', onPress && 'active:opacity-70')}
       accessible
+      accessibilityRole={onPress ? 'button' : undefined}
+      accessibilityHint={onPress ? 'Opens the details' : undefined}
       accessibilityLabel={[title, subtitle, amount, status].filter(Boolean).join(', ')}
     >
       <View className={cn('h-10 w-10 items-center justify-center rounded-xl', t.box)}>
@@ -68,6 +75,6 @@ export function ActivityRow({
         <Text className={cn('font-sans-bold text-[15px]', direction === 'in' ? 'text-success' : 'text-ink')}>{amount}</Text>
         {status ? <Text className={cn('font-sans-medium text-[11px]', statusText[statusTone])}>{status}</Text> : null}
       </View>
-    </View>
+    </Row>
   );
 }

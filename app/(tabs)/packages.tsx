@@ -6,9 +6,10 @@ import { useRouter } from 'expo-router';
 import { Button, PackageCard, QueryState, ScreenHeader } from '@/components/ui';
 import type { Config, OwnedPackage } from '@/lib/api';
 import { both, useConfig, usePackages } from '@/lib/api/hooks';
-import { format, useStrings } from '@/lib/i18n';
 import { formatUsd, percentOf } from '@/lib/money';
 import type { TierKey } from '@/lib/theme';
+import { format } from '@/lib/format';
+import { TIER_NAMES } from '@/lib/labels';
 
 // Design reference: docs/RoonPay-UI-Design-v1.1.pdf, page 10 (left), updated for the
 // package-link rule in CLAUDE.md §4.5.2.
@@ -23,7 +24,6 @@ export default function PackagesScreen() {
 }
 
 function PackagesBody({ config, mine }: { config: Config; mine: OwnedPackage[] }) {
-  const s = useStrings();
   const router = useRouter();
   const { packageLinkRewardPercent: percent, packageLinkSlots: slots } = config.settings;
   const catalog = config.catalog;
@@ -34,15 +34,15 @@ function PackagesBody({ config, mine }: { config: Config; mine: OwnedPackage[] }
   const chosenPerSale = percentOf(chosen.price, percent);
 
   const info = [
-    { label: s.packages.infoSlots, value: format(s.packages.infoSlotsValue, { slots }) },
-    { label: s.packages.infoReward, value: format(s.packages.infoRewardValue, { percent }) },
-    { label: s.packages.infoPaid, value: s.packages.infoPaidValue },
+    { label: 'Slots', value: format('{slots} each', { slots }) },
+    { label: 'Link reward', value: format('{percent}% of price', { percent }) },
+    { label: 'Paid from', value: 'Wallet' },
   ];
 
   return (
     <>
       <ScrollView contentContainerClassName="gap-4 px-4 pb-6 pt-3" showsVerticalScrollIndicator={false}>
-        <ScreenHeader title={s.tabs.packages} subtitle={format(s.packages.subtitle, { slots })} />
+        <ScreenHeader title="Packages" subtitle={format('Every package gives you its own link with {slots} slots.', { slots })} />
 
         <View className="flex-row gap-2.5">
           {info.map((i) => (
@@ -62,16 +62,16 @@ function PackagesBody({ config, mine }: { config: Config; mine: OwnedPackage[] }
               <PackageCard
                 key={p.tier}
                 tier={p.tier}
-                name={s.tiers[p.tier]}
+                name={TIER_NAMES[p.tier]}
                 price={formatUsd(p.price, { whole: true })}
-                subtitle={format(s.packages.perSale, { amount: formatUsd(perSale) })}
-                activeLabel={owned.has(p.tier) ? s.status.active : undefined}
+                subtitle={format('Earn {amount} per sale on your link', { amount: formatUsd(perSale) })}
+                activeLabel={owned.has(p.tier) ? 'Active' : undefined}
                 selected={selected === p.tier}
                 details={[
-                  { label: s.packageDetail.perSale, value: formatUsd(perSale) },
-                  { label: s.home.maxTotalLabel, value: formatUsd(perSale * BigInt(slots)) },
+                  { label: 'Per sale', value: formatUsd(perSale) },
+                  { label: 'Up to', value: formatUsd(perSale * BigInt(slots)) },
                 ]}
-                slotsPreview={{ count: slots, label: format(s.packages.slotsPreview, { slots }) }}
+                slotsPreview={{ count: slots, label: format('Your link gets {slots} slots', { slots }) }}
                 onPress={() => {
                   if (selected === p.tier) return;
                   LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
@@ -87,14 +87,14 @@ function PackagesBody({ config, mine }: { config: Config; mine: OwnedPackage[] }
       <View className="flex-row items-center gap-3 border-t border-border bg-bg px-4 py-3">
         <View className="flex-1">
           <Text className="font-sans text-xs text-muted">
-            {format(s.packages.footerTitle, { name: s.tiers[chosen.tier], slots })}
+            {format('{name} · {slots} slots', { name: TIER_NAMES[chosen.tier], slots })}
           </Text>
           <Text className="font-sans-semibold text-[13px] text-ink">
-            {format(s.packages.footerBody, { amount: formatUsd(chosenPerSale * BigInt(slots)) })}
+            {format('Earn up to {amount} from your link', { amount: formatUsd(chosenPerSale * BigInt(slots)) })}
           </Text>
         </View>
         <Button
-          label={format(s.packages.buy, { price: formatUsd(chosen.price, { whole: true }) })}
+          label={format('Buy · {price}', { price: formatUsd(chosen.price, { whole: true }) })}
           onPress={() => router.push({ pathname: '/checkout', params: { tier: chosen.tier } })}
         />
       </View>

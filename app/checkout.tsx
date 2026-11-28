@@ -1,16 +1,29 @@
 import { useState } from 'react';
-import { ScrollView, Text, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, ScrollView, Text, View } from 'react-native';
+import { useQuery } from '@tanstack/react-query';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { Lock, Plus, WalletCards } from 'lucide-react-native';
+import { Check, Gift, Lock, Plus, WalletCards } from 'lucide-react-native';
 
-import { BackHeader, Button, HexBadge, NoticeBox, QueryState } from '@/components/ui';
-import { isApiError, type Config } from '@/lib/api';
+import { BackHeader, Button, HexBadge, Input, NoticeBox, QueryState } from '@/components/ui';
+import { authApi, isApiError, type Config } from '@/lib/api';
 import { both, useBuyPackage, useConfig, useIdempotencyKey, useWallet } from '@/lib/api/hooks';
 import { cn } from '@/lib/cn';
-import { format, useStrings } from '@/lib/i18n';
 import { formatUsd, percentOf } from '@/lib/money';
 import { colors, TIERS, type TierKey } from '@/lib/theme';
+import { format } from '@/lib/format';
+import { TIER_NAMES } from '@/lib/labels';
+import { cleanInviteCode, INVITE_CODE_PATTERN } from '@/lib/invite';
+
+/** Message for a code that can't be used at checkout (undefined = not a code error). */
+function codeErrorText(e: unknown, tier: TierKey): string | undefined {
+  if (!isApiError(e)) return undefined;
+  if (e.code === 'INVITE_NOT_FOUND') return 'No member has this code. Check it, or clear it to buy without a code.';
+  if (e.code === 'SELF_INVITE') return 'This is your own code. You can’t use it on your own purchase.';
+  if (e.code === 'NO_FREE_SLOTS')
+    return format('{name} has no {tier} package with free slots. Clear the code to buy without it.', { name: String(e.details.name ?? 'This member'), tier: TIER_NAMES[tier] });
+  return undefined;
+}
 
 function Line({ label, value, strong, tone }: { label: string; value: string; strong?: boolean; tone?: 'danger' | 'success' }) {
   return (
@@ -44,13 +57,27 @@ export default function CheckoutScreen() {
 }
 
 function CheckoutBody({ tier, config, balance: liveBalance }: { tier: TierKey; config: Config; balance: bigint }) {
-  const s = useStrings();
   const router = useRouter();
   const pkg = config.catalog.find((p) => p.tier === tier) ?? config.catalog[0];
   const { packageLinkRewardPercent: percent, packageLinkSlots: slots } = config.settings;
   const buy = useBuyPackage();
   const key = useIdempotencyKey();
   const paid = buy.isSuccess;
+
+  // Optional code of another member: the purchase then works like their package link (CLAUDE.md §4.5.2).
+  const [code, setCode] = useState('');
+  const codeComplete = INVITE_CODE_PATTERN.test(code);
+  const owner = useQuery({
+    queryKey: ['codeOwner', code, tier],
+    queryFn: () => authApi.getCodeOwner(code, tier),
+    enabled: codeComplete && !paid,
+    retry: false,
+    staleTime: 0,
+  });
+  const codeError = code && !codeComplete ? undefined : codeComplete ? codeErrorText(owner.error, tier) ?? codeErrorText(buy.error, tier) : undefined;
+  // A typed code must be checked and usable before paying; an empty code is fine.
+  const codeBlocks = code.length > 0 && !(codeComplete && owner.data);
+  const linkReward = formatUsd(percentOf(pkg.price, percent));
 
   // After paying, keep showing the balance from the moment of payment so the lines still add up.
   const [paidFrom, setPaidFrom] = useState<bigint | null>(null);
@@ -63,18 +90,19 @@ function CheckoutBody({ tier, config, balance: liveBalance }: { tier: TierKey; c
 
   const serverMissing =
     isApiError(buy.error) && buy.error.code === 'INSUFFICIENT_BALANCE' ? (buy.error.details.missing as bigint) : null;
+  const otherError = buy.isError && serverMissing === null && !codeErrorText(buy.error, tier);
 
   return (
-    <>
-      <ScrollView contentContainerClassName="gap-4 px-4 pb-6 pt-3">
-        <BackHeader title={s.checkout.title} />
+    <KeyboardAvoidingView className="flex-1" behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <ScrollView contentContainerClassName="gap-4 px-4 pb-6 pt-3" keyboardShouldPersistTaps="handled">
+        <BackHeader title="Checkout" />
 
         <View className="flex-row items-center gap-3 rounded-2xl border border-border bg-surface p-4">
           <HexBadge tier={tier} size={44} />
           <View className="flex-1">
-            <Text className="font-sans-bold text-base text-ink">{format(s.checkout.packageName, { name: s.tiers[tier] })}</Text>
+            <Text className="font-sans-bold text-base text-ink">{format('{name} package', { name: TIER_NAMES[tier] })}</Text>
             <Text className="font-sans text-xs text-muted">
-              {format(s.checkout.packageSub, { slots, amount: formatUsd(percentOf(pkg.price, percent)) })}
+              {format('{slots} link slots · earn {amount} per referral', { slots, amount: linkReward })}
             </Text>
           </View>
           <Text className="font-sans-extrabold text-xl text-ink">{formatUsd(pkg.price, { whole: true })}</Text>
@@ -86,17 +114,17 @@ function CheckoutBody({ tier, config, balance: liveBalance }: { tier: TierKey; c
               <WalletCards size={18} color={colors.blue} />
             </View>
             <View className="flex-1">
-              <Text className="font-sans-bold text-[15px] text-ink">{s.checkout.payFromWallet}</Text>
-              <Text className="font-sans text-xs text-muted">{s.checkout.payFromWalletBody}</Text>
+              <Text className="font-sans-bold text-[15px] text-ink">Pay from wallet</Text>
+              <Text className="font-sans text-xs text-muted">Packages are paid from your RoomPay balance</Text>
             </View>
           </View>
-          <Line label={s.checkout.walletBalance} value={formatUsd(balance)} />
-          <Line label={s.checkout.packagePrice} value={`-${price}`} />
+          <Line label="Wallet balance" value={formatUsd(balance)} />
+          <Line label="Package price" value={`-${price}`} />
           <View className="my-1.5 h-px bg-border" />
           {enough ? (
-            <Line label={s.checkout.balanceAfter} value={formatUsd(balance - pkg.price)} strong tone="success" />
+            <Line label="Balance after" value={formatUsd(balance - pkg.price)} strong tone="success" />
           ) : (
-            <Line label={s.checkout.missing} value={formatUsd(missing)} strong tone="danger" />
+            <Line label="Missing" value={formatUsd(missing)} strong tone="danger" />
           )}
           <View className="mt-3 h-2 overflow-hidden rounded-full bg-border">
             {/* Width is a runtime percentage. */}
@@ -104,41 +132,87 @@ function CheckoutBody({ tier, config, balance: liveBalance }: { tier: TierKey; c
           </View>
         </View>
 
+        {!paid ? (
+          <View className="gap-3">
+            <Input
+              label="Member code (optional)"
+              icon={Gift}
+              mono
+              value={code}
+              onChangeText={(v) => {
+                setCode(cleanInviteCode(v));
+                if (buy.isError) buy.reset();
+              }}
+              placeholder="e.g. K7Q2MX"
+              autoCapitalize="characters"
+              autoCorrect={false}
+              maxLength={6}
+              hint={code ? (codeComplete ? undefined : 'Codes have 6 letters and numbers') : 'Buying for a friend’s team? Enter their code.'}
+              error={codeError}
+            />
+            {owner.data && codeComplete && !codeError ? (
+              <View
+                className="flex-row items-center gap-3 rounded-2xl border border-success/30 bg-success/10 p-3.5"
+                accessible
+                accessibilityLabel={`${format('Buying through {name}', { name: owner.data.name })}. ${format('{first} earns {amount} from this purchase', { first: owner.data.name.split(' ')[0], amount: linkReward })}`}
+              >
+                <View className="h-10 w-10 items-center justify-center rounded-xl bg-border">
+                  <Text className="font-sans-bold text-[13px] text-ink">{owner.data.initials}</Text>
+                </View>
+                <View className="flex-1">
+                  <Text className="font-sans-bold text-sm text-ink">{format('Buying through {name}', { name: owner.data.name })}</Text>
+                  <Text className="font-sans text-xs text-muted">
+                    {format('{first} earns {amount} · {left} of {slots} slots left', {
+                      first: owner.data.name.split(' ')[0],
+                      amount: linkReward,
+                      left: owner.data.slotsLeft,
+                      slots,
+                    })}
+                  </Text>
+                </View>
+                <Check size={18} color={colors.success} />
+              </View>
+            ) : null}
+          </View>
+        ) : null}
+
         {paid ? (
           <NoticeBox
             tone="success"
-            title={format(s.checkout.successTitle, { name: s.tiers[tier] })}
-            body={format(s.checkout.successBody, { slots })}
+            title={format('{name} is now active', { name: TIER_NAMES[tier] })}
+            body={format('Your package link with {slots} slots is ready on the Team tab.', { slots })}
           />
         ) : !enough || serverMissing !== null ? (
           <NoticeBox
             tone="danger"
-            title={s.checkout.notEnoughTitle}
-            body={format(s.checkout.notEnoughBody, { amount: formatUsd(serverMissing ?? missing) })}
+            title="Not enough balance"
+            body={format('Deposit at least {amount} to buy this package.', { amount: formatUsd(serverMissing ?? missing) })}
           />
-        ) : buy.isError ? (
-          <NoticeBox tone="danger" title={s.common.errorGeneric} />
+        ) : otherError ? (
+          <NoticeBox tone="danger" title="Something went wrong. Please try again." />
         ) : null}
       </ScrollView>
 
       <View className="border-t border-border px-4 py-3">
         {paid ? (
-          <Button label={s.common.backHome} fullWidth onPress={() => router.replace('/')} />
+          <Button label="Back to Home" fullWidth onPress={() => router.replace('/')} />
         ) : enough && serverMissing === null ? (
           <Button
-            label={format(s.checkout.pay, { amount: price })}
+            label={format('Pay {amount} from wallet', { amount: price })}
             icon={Lock}
             fullWidth
-            loading={buy.isPending}
+            loading={buy.isPending || (codeComplete && owner.isFetching)}
+            disabled={codeBlocks && !owner.isFetching}
             onPress={() => {
+              if (codeBlocks) return;
               setPaidFrom(liveBalance);
-              buy.mutate({ tier, key: key.get() }, { onSuccess: key.renew });
+              buy.mutate({ tier, key: key.get(), code: code || undefined }, { onSuccess: key.renew, onError: key.renew });
             }}
           />
         ) : (
-          <Button label={s.checkout.makeDeposit} icon={Plus} fullWidth onPress={() => router.push('/deposit')} />
+          <Button label="Make a deposit" icon={Plus} fullWidth onPress={() => router.push('/deposit')} />
         )}
       </View>
-    </>
+    </KeyboardAvoidingView>
   );
 }

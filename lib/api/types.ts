@@ -13,6 +13,24 @@ export type Settings = {
   packageLinkSlots: number;
   /** `invite_reward_amount`. */
   inviteReward: bigint;
+  /** WhatsApp number for member support, international format without + (admin-editable). */
+  supportWhatsApp: string;
+  /** Invite link of the members' WhatsApp group (admin-editable). */
+  whatsappGroupUrl: string;
+  /** "Follow us" links in Profile (admin-editable). Empty string = hidden. */
+  social: Record<SocialNetwork, string>;
+};
+
+export type SocialNetwork = 'facebook' | 'tiktok' | 'instagram' | 'youtube' | 'x' | 'telegram';
+
+/** A home-screen poster, uploaded and ordered by the admin (CLAUDE.md §4.10). */
+export type Poster = {
+  id: string;
+  imageUrl: string;
+  /** Read aloud by screen readers. */
+  title: string;
+  /** Optional: opens when tapped (a web link, or an app path like /packages). */
+  link?: string;
 };
 
 export type CatalogItem = { tier: TierKey; price: bigint };
@@ -23,7 +41,8 @@ export type DepositAccounts = {
   banks: { key: string; name: string; short: string; accountName: string; accountNumber: string; branch: string }[];
 };
 
-export type WithdrawSettings = { minimum: bigint; dailyLimit: bigint };
+/** feePercent: the withdrawal commission (admin-editable, CLAUDE.md §4.7). */
+export type WithdrawSettings = { minimum: bigint; dailyLimit: bigint; feePercent: number };
 
 export type Config = {
   settings: Settings;
@@ -37,9 +56,25 @@ export type Profile = {
   initials: string;
   email: string;
   emailConfirmed: boolean;
-  withdrawMethod: string;
-  withdrawNumber: string;
+  /** Shown on the leaderboard instead of the real name when `useNickname` is on (CLAUDE.md §4.8). */
+  nickname: string | null;
+  useNickname: boolean;
+  pushEnabled: boolean;
+  /** Mobile money name, e.g. "Zaad". Both null until the member adds a withdrawal number. */
+  withdrawMethod: string | null;
+  withdrawNumber: string | null;
+  /** Whether a transaction PIN is set. The PIN itself never leaves the server. */
+  hasPin: boolean;
 };
+
+export type ProfileUpdate = Partial<Pick<Profile, 'name' | 'nickname' | 'useNickname' | 'pushEnabled'>>;
+
+export type WithdrawNumberRequest = { method: MobileMethod; number: string; pin: string };
+
+/** Change the PIN (`currentPin` needed when one is already set). */
+export type SetPinRequest = { currentPin?: string; newPin: string };
+
+export type PaymentReport = { kind: 'deposit' | 'withdrawal'; reference?: string; message: string };
 
 export type OwnedPackage = {
   id: string;
@@ -68,6 +103,12 @@ export type Tx = {
   method?: string;
   ref?: string;
   number?: string;
+  /** Withdrawals: the commission, and what the member receives (amount − commission). */
+  fee?: bigint;
+  receive?: bigint;
+  /** Deposits: the phone number or account the member paid from, and their name on it. */
+  payer?: string;
+  payerAccount?: string;
 };
 
 export type Wallet = {
@@ -116,6 +157,8 @@ export type Home = {
   wallet: Pick<Wallet, 'available' | 'pendingDeposits'> & { totalEarned: bigint };
   stats: { packages: number; confirmedReferrals: number; referralRewards: bigint; invited: number };
   daily: DailyReward;
+  /** Admin posters, in the admin's order (only the switched-on ones). */
+  posters: Poster[];
   packages: OwnedPackage[];
   activity: Tx[];
 };
@@ -134,12 +177,14 @@ export type NotificationKind =
   | 'withdrawalRequested'
   | 'depositApproved'
   | 'newLogin'
-  | 'packageActive';
+  | 'packageActive'
+  | 'withdrawNumberChanged'
+  | 'pinChanged';
 
 export type AppNotification = {
   id: string;
   kind: NotificationKind;
-  /** Values for the message template in i18n `notifications.<kind>Body`. */
+  /** Values for the message template of this kind (see app/notifications.tsx). */
   values: Record<string, string | number>;
   amount?: bigint;
   tier?: TierKey;
@@ -154,8 +199,21 @@ export type DepositRequest = {
   method: string;
   amount: bigint;
   payer: string;
+  /** Bank transfers: the account number the member paid from (required for banks). */
+  payerAccount?: string;
   reference: string;
-  receiptUri?: string;
 };
 
 export type WithdrawRequest = { amount: bigint; pin: string };
+export type WithdrawResult = { id: string; fee: bigint; receive: bigint };
+
+/** Who owns a code typed at checkout, and how many slots their package link of that tier has left. */
+export type CodeOwner = { name: string; initials: string; slotsLeft: number };
+
+export type SignUpRequest = { name: string; email: string; password: string; inviteCode?: string };
+
+/** What the app keeps (in expo-secure-store) after logging in. The real API adds a refresh token. */
+export type Session = { token: string };
+
+/** Who invited a new member, shown on Create account. */
+export type Inviter = { name: string; initials: string };

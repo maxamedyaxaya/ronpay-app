@@ -3,7 +3,8 @@ import { QueryClient, useMutation, useQuery, useQueryClient } from '@tanstack/re
 
 import type { TierKey } from '@/lib/theme';
 
-import { api, newIdempotencyKey } from './index';
+import { api, authApi, newIdempotencyKey } from './index';
+import type { PaymentReport, ProfileUpdate, SetPinRequest, WithdrawNumberRequest } from './types';
 import type { DepositRequest, LeaderPeriod, WithdrawRequest } from './types';
 
 export const queryClient = new QueryClient({
@@ -20,6 +21,7 @@ export const useConfig = () => useQuery({ queryKey: ['config'], queryFn: api.get
 export const useProfile = () => useQuery({ queryKey: ['profile'], queryFn: api.getProfile });
 export const useHome = () => useQuery({ queryKey: ['home'], queryFn: api.getHome });
 export const useWallet = () => useQuery({ queryKey: ['wallet'], queryFn: api.getWallet });
+export const useTransaction = (id: string) => useQuery({ queryKey: ['wallet', 'tx', id], queryFn: () => api.getTransaction(id) });
 export const usePackages = () => useQuery({ queryKey: ['packages'], queryFn: api.getPackages });
 export const usePackage = (id: string) => useQuery({ queryKey: ['packages', id], queryFn: () => api.getPackage(id) });
 export const useTeam = () => useQuery({ queryKey: ['team'], queryFn: api.getTeam });
@@ -38,6 +40,10 @@ export const useNotifications = () => useQuery({ queryKey: ['notifications'], qu
  * One Idempotency-Key per member action: tapping twice (or a retry after a network error)
  * reuses the same key, so the server runs the action once. `renew()` after it succeeds.
  */
+/** The member's own invite code. It never changes. */
+export const useMyInviteCode = () =>
+  useQuery({ queryKey: ['inviteCode'], queryFn: authApi.getMyInviteCode, staleTime: Infinity });
+
 export function useIdempotencyKey() {
   const ref = useRef(newIdempotencyKey());
   const renew = useCallback(() => {
@@ -55,7 +61,7 @@ function useRefreshAll() {
 export function useBuyPackage() {
   const refresh = useRefreshAll();
   return useMutation({
-    mutationFn: ({ tier, key }: { tier: TierKey; key: string }) => api.buyPackage(tier, key),
+    mutationFn: ({ tier, key, code }: { tier: TierKey; key: string; code?: string }) => api.buyPackage(tier, key, code),
     onSuccess: refresh,
   });
 }
@@ -84,6 +90,14 @@ export function useClaimDaily() {
   });
 }
 
+export function useDevAdminAction() {
+  const refresh = useRefreshAll();
+  return useMutation({
+    mutationFn: ({ id, action }: { id: string; action: 'approve' | 'reject' | 'pay' }) => api.devAdminAction(id, action),
+    onSuccess: refresh,
+  });
+}
+
 export function useMarkRead() {
   const refresh = useRefreshAll();
   return useMutation({ mutationFn: (id: string) => api.markNotificationRead(id), onSuccess: refresh });
@@ -93,6 +107,30 @@ export function useMarkAllRead() {
   const refresh = useRefreshAll();
   return useMutation({ mutationFn: api.markAllNotificationsRead, onSuccess: refresh });
 }
+
+// ---------- Profile tab ----------
+
+export function useUpdateProfile() {
+  const refresh = useRefreshAll();
+  return useMutation({ mutationFn: (u: ProfileUpdate) => api.updateProfile(u), onSuccess: refresh });
+}
+
+export function useSetWithdrawNumber() {
+  const refresh = useRefreshAll();
+  return useMutation({ mutationFn: (r: WithdrawNumberRequest) => api.setWithdrawNumber(r), onSuccess: refresh });
+}
+
+export function useSetPin() {
+  const refresh = useRefreshAll();
+  return useMutation({ mutationFn: (r: SetPinRequest) => api.setPin(r), onSuccess: refresh });
+}
+
+export function useResetPin() {
+  const refresh = useRefreshAll();
+  return useMutation({ mutationFn: (r: { password: string; newPin: string }) => authApi.resetPin(r.password, r.newPin), onSuccess: refresh });
+}
+
+export const useReportProblem = () => useMutation({ mutationFn: (r: PaymentReport) => api.reportProblem(r) });
 
 // ---------- Helpers ----------
 

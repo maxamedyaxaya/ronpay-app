@@ -58,10 +58,16 @@ export function parseUsd(text: string): bigint | null {
 }
 
 /**
- * Package-link reward (CLAUDE.md §4.5.2): a whole-number percent of the price,
- * rounded down to whole $0.0001 units.
+ * A percent of an amount, rounded down to whole $0.0001 units. Used for the package-link
+ * reward (CLAUDE.md §4.5.2) and the withdrawal commission (§4.7). The percent may have up to
+ * 2 decimals (e.g. 2.5); it is turned into an exact whole number first, so no float math
+ * touches the money.
  */
 export function percentOf(units: bigint, percent: number): bigint {
-  if (!Number.isInteger(percent) || percent < 0) throw new Error('percent must be a whole number ≥ 0');
-  return (units * BigInt(percent)) / 100n;
+  const hundredths = Math.round(percent * 100);
+  if (percent < 0 || Math.abs(hundredths - percent * 100) > 1e-6) throw new Error('percent must be ≥ 0 with at most 2 decimals');
+  return (units * BigInt(hundredths)) / 10000n;
 }
+
+/** A percent for display: 5 → "5%", 2.5 → "2.5%". */
+export const formatPercent = (percent: number) => `${Number(percent.toFixed(2))}%`;

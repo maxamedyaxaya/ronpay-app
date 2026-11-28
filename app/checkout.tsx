@@ -1,17 +1,29 @@
 import { useState } from 'react';
-import { ScrollView, Text, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, ScrollView, Text, View } from 'react-native';
+import { useQuery } from '@tanstack/react-query';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { Lock, Plus, WalletCards } from 'lucide-react-native';
+import { Check, Gift, Lock, Plus, WalletCards } from 'lucide-react-native';
 
-import { BackHeader, Button, HexBadge, NoticeBox, QueryState } from '@/components/ui';
-import { isApiError, type Config } from '@/lib/api';
+import { BackHeader, Button, HexBadge, Input, NoticeBox, QueryState } from '@/components/ui';
+import { authApi, isApiError, type Config } from '@/lib/api';
 import { both, useBuyPackage, useConfig, useIdempotencyKey, useWallet } from '@/lib/api/hooks';
 import { cn } from '@/lib/cn';
 import { formatUsd, percentOf } from '@/lib/money';
 import { colors, TIERS, type TierKey } from '@/lib/theme';
 import { format } from '@/lib/format';
 import { TIER_NAMES } from '@/lib/labels';
+import { cleanInviteCode, INVITE_CODE_PATTERN } from '@/lib/invite';
+
+/** Message for a code that can't be used at checkout (undefined = not a code error). */
+function codeErrorText(e: unknown, tier: TierKey): string | undefined {
+  if (!isApiError(e)) return undefined;
+  if (e.code === 'INVITE_NOT_FOUND') return 'No member has this code. Check it, or clear it to buy without a code.';
+  if (e.code === 'SELF_INVITE') return 'This is your own code. You can’t use it on your own purchase.';
+  if (e.code === 'NO_FREE_SLOTS')
+    return format('{name} has no {tier} package with free slots. Clear the code to buy without it.', { name: String(e.details.name ?? 'This member'), tier: TIER_NAMES[tier] });
+  return undefined;
+}
 
 function Line({ label, value, strong, tone }: { label: string; value: string; strong?: boolean; tone?: 'danger' | 'success' }) {
   return (
@@ -52,6 +64,21 @@ function CheckoutBody({ tier, config, balance: liveBalance }: { tier: TierKey; c
   const key = useIdempotencyKey();
   const paid = buy.isSuccess;
 
+  // Optional code of another member: the purchase then works like their package link (CLAUDE.md §4.5.2).
+  const [code, setCode] = useState('');
+  const codeComplete = INVITE_CODE_PATTERN.test(code);
+  const owner = useQuery({
+    queryKey: ['codeOwner', code, tier],
+    queryFn: () => authApi.getCodeOwner(code, tier),
+    enabled: codeComplete && !paid,
+    retry: false,
+    staleTime: 0,
+  });
+  const codeError = code && !codeComplete ? undefined : codeComplete ? codeErrorText(owner.error, tier) ?? codeErrorText(buy.error, tier) : undefined;
+  // A typed code must be checked and usable before paying; an empty code is fine.
+  const codeBlocks = code.length > 0 && !(codeComplete && owner.data);
+  const linkReward = formatUsd(percentOf(pkg.price, percent));
+
   // After paying, keep showing the balance from the moment of payment so the lines still add up.
   const [paidFrom, setPaidFrom] = useState<bigint | null>(null);
   const balance = paid && paidFrom !== null ? paidFrom : liveBalance;
@@ -63,10 +90,11 @@ function CheckoutBody({ tier, config, balance: liveBalance }: { tier: TierKey; c
 
   const serverMissing =
     isApiError(buy.error) && buy.error.code === 'INSUFFICIENT_BALANCE' ? (buy.error.details.missing as bigint) : null;
+  const otherError = buy.isError && serverMissing === null && !codeErrorText(buy.error, tier);
 
   return (
-    <>
-      <ScrollView contentContainerClassName="gap-4 px-4 pb-6 pt-3">
+    <KeyboardAvoidingView className="flex-1" behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <ScrollView contentContainerClassName="gap-4 px-4 pb-6 pt-3" keyboardShouldPersistTaps="handled">
         <BackHeader title="Checkout" />
 
         <View className="flex-row items-center gap-3 rounded-2xl border border-border bg-surface p-4">
@@ -74,7 +102,7 @@ function CheckoutBody({ tier, config, balance: liveBalance }: { tier: TierKey; c
           <View className="flex-1">
             <Text className="font-sans-bold text-base text-ink">{format('{name} package', { name: TIER_NAMES[tier] })}</Text>
             <Text className="font-sans text-xs text-muted">
-              {format('{slots} link slots · earn {amount} per referral', { slots, amount: formatUsd(percentOf(pkg.price, percent)) })}
+              {format('{slots} link slots · earn {amount} per referral', { slots, amount: linkReward })}
             </Text>
           </View>
           <Text className="font-sans-extrabold text-xl text-ink">{formatUsd(pkg.price, { whole: true })}</Text>
@@ -87,7 +115,7 @@ function CheckoutBody({ tier, config, balance: liveBalance }: { tier: TierKey; c
             </View>
             <View className="flex-1">
               <Text className="font-sans-bold text-[15px] text-ink">Pay from wallet</Text>
-              <Text className="font-sans text-xs text-muted">Packages are paid from your Ronpay balance</Text>
+              <Text className="font-sans text-xs text-muted">Packages are paid from your RoomPay balance</Text>
             </View>
           </View>
           <Line label="Wallet balance" value={formatUsd(balance)} />
@@ -104,6 +132,50 @@ function CheckoutBody({ tier, config, balance: liveBalance }: { tier: TierKey; c
           </View>
         </View>
 
+        {!paid ? (
+          <View className="gap-3">
+            <Input
+              label="Member code (optional)"
+              icon={Gift}
+              mono
+              value={code}
+              onChangeText={(v) => {
+                setCode(cleanInviteCode(v));
+                if (buy.isError) buy.reset();
+              }}
+              placeholder="e.g. K7Q2MX"
+              autoCapitalize="characters"
+              autoCorrect={false}
+              maxLength={6}
+              hint={code ? (codeComplete ? undefined : 'Codes have 6 letters and numbers') : 'Buying for a friend’s team? Enter their code.'}
+              error={codeError}
+            />
+            {owner.data && codeComplete && !codeError ? (
+              <View
+                className="flex-row items-center gap-3 rounded-2xl border border-success/30 bg-success/10 p-3.5"
+                accessible
+                accessibilityLabel={`${format('Buying through {name}', { name: owner.data.name })}. ${format('{first} earns {amount} from this purchase', { first: owner.data.name.split(' ')[0], amount: linkReward })}`}
+              >
+                <View className="h-10 w-10 items-center justify-center rounded-xl bg-border">
+                  <Text className="font-sans-bold text-[13px] text-ink">{owner.data.initials}</Text>
+                </View>
+                <View className="flex-1">
+                  <Text className="font-sans-bold text-sm text-ink">{format('Buying through {name}', { name: owner.data.name })}</Text>
+                  <Text className="font-sans text-xs text-muted">
+                    {format('{first} earns {amount} · {left} of {slots} slots left', {
+                      first: owner.data.name.split(' ')[0],
+                      amount: linkReward,
+                      left: owner.data.slotsLeft,
+                      slots,
+                    })}
+                  </Text>
+                </View>
+                <Check size={18} color={colors.success} />
+              </View>
+            ) : null}
+          </View>
+        ) : null}
+
         {paid ? (
           <NoticeBox
             tone="success"
@@ -116,7 +188,7 @@ function CheckoutBody({ tier, config, balance: liveBalance }: { tier: TierKey; c
             title="Not enough balance"
             body={format('Deposit at least {amount} to buy this package.', { amount: formatUsd(serverMissing ?? missing) })}
           />
-        ) : buy.isError ? (
+        ) : otherError ? (
           <NoticeBox tone="danger" title="Something went wrong. Please try again." />
         ) : null}
       </ScrollView>
@@ -129,16 +201,18 @@ function CheckoutBody({ tier, config, balance: liveBalance }: { tier: TierKey; c
             label={format('Pay {amount} from wallet', { amount: price })}
             icon={Lock}
             fullWidth
-            loading={buy.isPending}
+            loading={buy.isPending || (codeComplete && owner.isFetching)}
+            disabled={codeBlocks && !owner.isFetching}
             onPress={() => {
+              if (codeBlocks) return;
               setPaidFrom(liveBalance);
-              buy.mutate({ tier, key: key.get() }, { onSuccess: key.renew });
+              buy.mutate({ tier, key: key.get(), code: code || undefined }, { onSuccess: key.renew, onError: key.renew });
             }}
           />
         ) : (
           <Button label="Make a deposit" icon={Plus} fullWidth onPress={() => router.push('/deposit')} />
         )}
       </View>
-    </>
+    </KeyboardAvoidingView>
   );
 }

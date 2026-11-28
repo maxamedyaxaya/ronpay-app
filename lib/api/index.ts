@@ -15,6 +15,7 @@ export const api = {
   getProfile: mock.getProfile,
   getHome: mock.getHome,
   getWallet: mock.getWallet,
+  getTransaction: mock.getTransaction,
   getPackages: mock.getPackages,
   getPackage: mock.getPackage,
   getDaily: mock.getDaily,
@@ -31,6 +32,8 @@ export const api = {
   setWithdrawNumber: mock.setWithdrawNumber,
   setPin: mock.setPin,
   reportProblem: mock.reportProblem,
+  /** Development only: plays the admin on a pending deposit or withdrawal (see the receipt screen). */
+  devAdminAction: mock.devAdminAction,
 };
 
 /** Accounts and sessions (CLAUDE.md §4.1). */
@@ -48,6 +51,8 @@ export const authApi = {
   sendEmailCode: mockAuth.sendEmailCode,
   confirmEmail: mockAuth.confirmEmail,
   getMyInviteCode: mockAuth.getMyInviteCode,
+  /** Who owns a code typed at checkout (and their free slots for that tier). */
+  getCodeOwner: mockAuth.getCodeOwner,
   /** Forgot PIN: set a new one with the account password. */
   resetPin: mockAuth.resetPin,
   /** Development only: last code the pretend server sent (null in release builds). */

@@ -25,6 +25,6 @@ export function inviteLink(code: string): string {
 
 /** Opens the phone's share sheet (WhatsApp, SMS, …) with the code and the link. */
 export function shareInvite(code: string) {
-  const message = `Join me on Ronpay! Sign up with my invite code ${code} or open this link: ${inviteLink(code)}`;
+  const message = `Join me on RoomPay! Sign up with my invite code ${code} or open this link: ${inviteLink(code)}`;
   return Share.share({ message }).catch(() => undefined);
 }

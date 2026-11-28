@@ -1,3 +1,4 @@
+import { useRouter } from 'expo-router';
 import { ArrowUpRight, Gift, Hexagon, Link2, Plus, UserPlus, type LucideIcon } from 'lucide-react-native';
 
 import { ActivityRow, type ActivityRowProps, type ActivityTone } from '@/components/ui';
@@ -7,7 +8,7 @@ import { formatUsd } from '@/lib/money';
 import { format } from '@/lib/format';
 import { TIER_NAMES } from '@/lib/labels';
 
-const look: Record<TxKind, { icon: LucideIcon; tone: ActivityTone }> = {
+export const txLook: Record<TxKind, { icon: LucideIcon; tone: ActivityTone }> = {
   invite: { icon: UserPlus, tone: 'blue' },
   link: { icon: Link2, tone: 'success' },
   daily: { icon: Gift, tone: 'gold' },
@@ -16,7 +17,7 @@ const look: Record<TxKind, { icon: LucideIcon; tone: ActivityTone }> = {
   withdrawal: { icon: ArrowUpRight, tone: 'violet' },
 };
 
-const statusTone: Record<TxStatus, NonNullable<ActivityRowProps['statusTone']>> = {
+export const txStatusTone: Record<TxStatus, NonNullable<ActivityRowProps['statusTone']>> = {
   credited: 'success',
   approved: 'success',
   paid: 'success',
@@ -56,7 +57,9 @@ export function useTxText() {
 
 export type TxRowProps = { tx: Tx; title: string; subtitle: string; divider?: boolean };
 
+/** Every line opens its receipt (app/tx/[id].tsx). */
 export function TxRow({ tx, title, subtitle, divider }: TxRowProps) {
+  const router = useRouter();
   const statusLabel: Record<TxStatus, string> = {
     credited: 'Credited',
     approved: 'Approved',
@@ -66,15 +69,16 @@ export function TxRow({ tx, title, subtitle, divider }: TxRowProps) {
   };
   return (
     <ActivityRow
-      icon={look[tx.kind].icon}
-      tone={look[tx.kind].tone}
+      icon={txLook[tx.kind].icon}
+      tone={txLook[tx.kind].tone}
       title={title}
       subtitle={subtitle}
       amount={formatUsd(tx.amount, { sign: true })}
       direction={tx.amount > 0n ? 'in' : 'out'}
       status={tx.kind === 'purchase' ? undefined : statusLabel[tx.status]}
-      statusTone={statusTone[tx.status]}
+      statusTone={txStatusTone[tx.status]}
       divider={divider}
+      onPress={() => router.push({ pathname: '/tx/[id]', params: { id: tx.id } })}
     />
   );
 }

@@ -80,7 +80,7 @@ function PackageBody({ p, config }: { p: OwnedPackage; config: Config }) {
 
   const share = () =>
     Share.share({
-      message: format('Join me on Ronpay and get the {name} package: {url}', { name: tier, url: p.url }),
+      message: format('Join me on RoomPay and get the {name} package: {url}', { name: tier, url: p.url }),
     }).catch(() => undefined);
 
   const stats = [

@@ -13,7 +13,7 @@ export function AuthLogo({ size = 96, className }: { size?: number; className?: 
       className={className}
       resizeMode="contain"
       accessibilityRole="image"
-      accessibilityLabel="Ronpay logo"
+      accessibilityLabel="RoomPay logo"
     />
   );
 }

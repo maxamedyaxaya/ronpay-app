@@ -85,7 +85,7 @@ function TeamBody({ team, owned, config }: { team: Team; owned: OwnedPackage[]; 
   const members = team.members.filter((m) => (filter === 'all' ? true : filter === 'bought' ? m.tier : !m.tier));
 
   const share = (tier: TierKey, url: string) =>
-    Share.share({ message: format('Join me on Ronpay and get the {name} package: {url}', { name: TIER_NAMES[tier], url }) }).catch(() => undefined);
+    Share.share({ message: format('Join me on RoomPay and get the {name} package: {url}', { name: TIER_NAMES[tier], url }) }).catch(() => undefined);
 
   return (
     <ScrollView contentContainerClassName="gap-4 px-4 pb-8 pt-3" showsVerticalScrollIndicator={false}>

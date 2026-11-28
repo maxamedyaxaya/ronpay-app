@@ -17,6 +17,20 @@ export type Settings = {
   supportWhatsApp: string;
   /** Invite link of the members' WhatsApp group (admin-editable). */
   whatsappGroupUrl: string;
+  /** "Follow us" links in Profile (admin-editable). Empty string = hidden. */
+  social: Record<SocialNetwork, string>;
+};
+
+export type SocialNetwork = 'facebook' | 'tiktok' | 'instagram' | 'youtube' | 'x' | 'telegram';
+
+/** A home-screen poster, uploaded and ordered by the admin (CLAUDE.md §4.10). */
+export type Poster = {
+  id: string;
+  imageUrl: string;
+  /** Read aloud by screen readers. */
+  title: string;
+  /** Optional: opens when tapped (a web link, or an app path like /packages). */
+  link?: string;
 };
 
 export type CatalogItem = { tier: TierKey; price: bigint };
@@ -27,7 +41,8 @@ export type DepositAccounts = {
   banks: { key: string; name: string; short: string; accountName: string; accountNumber: string; branch: string }[];
 };
 
-export type WithdrawSettings = { minimum: bigint; dailyLimit: bigint };
+/** feePercent: the withdrawal commission (admin-editable, CLAUDE.md §4.7). */
+export type WithdrawSettings = { minimum: bigint; dailyLimit: bigint; feePercent: number };
 
 export type Config = {
   settings: Settings;
@@ -88,6 +103,12 @@ export type Tx = {
   method?: string;
   ref?: string;
   number?: string;
+  /** Withdrawals: the commission, and what the member receives (amount − commission). */
+  fee?: bigint;
+  receive?: bigint;
+  /** Deposits: the phone number or account the member paid from, and their name on it. */
+  payer?: string;
+  payerAccount?: string;
 };
 
 export type Wallet = {
@@ -136,6 +157,8 @@ export type Home = {
   wallet: Pick<Wallet, 'available' | 'pendingDeposits'> & { totalEarned: bigint };
   stats: { packages: number; confirmedReferrals: number; referralRewards: bigint; invited: number };
   daily: DailyReward;
+  /** Admin posters, in the admin's order (only the switched-on ones). */
+  posters: Poster[];
   packages: OwnedPackage[];
   activity: Tx[];
 };
@@ -176,11 +199,16 @@ export type DepositRequest = {
   method: string;
   amount: bigint;
   payer: string;
+  /** Bank transfers: the account number the member paid from (required for banks). */
+  payerAccount?: string;
   reference: string;
-  receiptUri?: string;
 };
 
 export type WithdrawRequest = { amount: bigint; pin: string };
+export type WithdrawResult = { id: string; fee: bigint; receive: bigint };
+
+/** Who owns a code typed at checkout, and how many slots their package link of that tier has left. */
+export type CodeOwner = { name: string; initials: string; slotsLeft: number };
 
 export type SignUpRequest = { name: string; email: string; password: string; inviteCode?: string };
 

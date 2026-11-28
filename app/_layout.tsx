@@ -72,6 +72,7 @@ export default function RootLayout() {
           <Stack.Screen name="leaderboard" />
           <Stack.Screen name="notifications" />
           <Stack.Screen name="package/[id]" />
+          <Stack.Screen name="tx/[id]" />
           <Stack.Screen name="confirm-email" />
           <Stack.Screen name="account/details" />
           <Stack.Screen name="account/withdraw-number" />

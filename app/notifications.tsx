@@ -47,7 +47,7 @@ const look: Record<NotificationKind, { icon: LucideIcon; tone: ActivityTone; tit
   withdrawalRequested: {
     icon: Clock, tone: 'gold',
     title: 'Withdrawal requested',
-    body: '{amount} is locked and will be sent by {method} after review.',
+    body: '{amount} is locked. You’ll receive {receive} by {method} after review.',
   },
   depositApproved: {
     icon: ArrowDownLeft, tone: 'success',

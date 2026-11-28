@@ -9,6 +9,7 @@ import { DailyRewardCard } from '@/components/home/DailyRewardCard';
 import { HomeHeader } from '@/components/home/HomeHeader';
 import { InviteCard } from '@/components/home/InviteCard';
 import { PackageSlider } from '@/components/home/PackageSlider';
+import { PosterCarousel } from '@/components/home/PosterCarousel';
 import { NoticeBox, QueryState, SectionHeader, StatBox } from '@/components/ui';
 import { TxRow, useTxText } from '@/components/wallet/TxRow';
 import { isApiError, type Config, type Home } from '@/lib/api';
@@ -57,6 +58,10 @@ function HomeBody({ d, config }: { d: Home; config: Config }) {
         onDeposit={() => router.push('/deposit')}
         onHistory={() => router.navigate('/wallet')}
       />
+
+      {/* Posters the admin uploads (CLAUDE.md §4.10). */}
+      <PosterCarousel posters={d.posters} />
+
 
       <View className="flex-row gap-3">
         <StatBox label="Total packages" value={String(d.stats.packages)} icon={Hexagon} tone="blue" />

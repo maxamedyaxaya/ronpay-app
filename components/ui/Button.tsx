@@ -4,7 +4,7 @@ import type { LucideIcon } from 'lucide-react-native';
 import { cn } from '@/lib/cn';
 import { colors } from '@/lib/theme';
 
-export type ButtonVariant = 'primary' | 'secondary' | 'outline' | 'light' | 'glass' | 'gold' | 'ghost' | 'danger';
+export type ButtonVariant = 'primary' | 'secondary' | 'outline' | 'light' | 'glass' | 'dark' | 'gold' | 'ghost' | 'danger';
 export type ButtonSize = 'md' | 'sm';
 
 const container: Record<ButtonVariant, string> = {
@@ -13,6 +13,8 @@ const container: Record<ButtonVariant, string> = {
   outline: 'border border-border bg-transparent',
   light: 'bg-white',
   glass: 'bg-white/15',
+  /** Solid dark navy with a light edge, for use on the blue → violet cards. */
+  dark: 'border border-white/30 bg-bg',
   gold: 'bg-gold',
   ghost: 'bg-transparent',
   danger: 'border border-danger/40 bg-danger/15',
@@ -24,6 +26,7 @@ const label: Record<ButtonVariant, string> = {
   outline: 'text-ink',
   light: 'text-bg',
   glass: 'text-white',
+  dark: 'text-white',
   gold: 'text-bg',
   ghost: 'text-blue',
   danger: 'text-danger',
@@ -35,6 +38,7 @@ const iconColor: Record<ButtonVariant, string> = {
   outline: colors.ink,
   light: colors.bg,
   glass: colors.white,
+  dark: colors.white,
   gold: colors.bg,
   ghost: colors.blue,
   danger: colors.danger,

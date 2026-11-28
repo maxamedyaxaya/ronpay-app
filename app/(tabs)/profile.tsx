@@ -2,15 +2,24 @@ import { useState } from 'react';
 import { Image, Linking, Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
-import { LogOut } from 'lucide-react-native';
+import { ExternalLink, LogOut } from 'lucide-react-native';
 
 import { EmailBanner } from '@/components/auth/EmailBanner';
 import { ListGroup, ListRow, ToggleRow } from '@/components/ui';
-import { authApi } from '@/lib/api';
+import { authApi, type SocialNetwork } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { useConfig, useProfile, useUpdateProfile } from '@/lib/api/hooks';
 import { colors } from '@/lib/theme';
 import whatsappLogo from '@/assets/whatsapp.png';
+
+const SOCIAL: { key: SocialNetwork; name: string }[] = [
+  { key: 'facebook', name: 'Facebook' },
+  { key: 'tiktok', name: 'TikTok' },
+  { key: 'instagram', name: 'Instagram' },
+  { key: 'youtube', name: 'YouTube' },
+  { key: 'x', name: 'X' },
+  { key: 'telegram', name: 'Telegram' },
+];
 
 // Design reference: docs/RoonPay-UI-Design-v1.1.pdf, page 14 (right).
 export default function ProfileScreen() {
@@ -81,12 +90,29 @@ export default function ProfileScreen() {
         <ListGroup title="Help">
           <ListRow
             title="WhatsApp support"
-            subtitle="Chat with the Ronpay team"
+            subtitle="Chat with the RoomPay team"
             onPress={settings ? () => void Linking.openURL(`https://wa.me/${settings.supportWhatsApp}`) : undefined}
           />
           <ListRow title="Report a payment problem" onPress={() => router.push('/account/report')} />
           <ListRow title="FAQ, Terms & Privacy" onPress={() => router.push('/account/help')} divider={false} />
         </ListGroup>
+
+        {/* Admin-set links; a network with no link is hidden. Official logos can be added here
+            from each brand's own asset files (CLAUDE.md §7: never redraw a brand logo). */}
+        {settings && SOCIAL.some((n) => settings.social[n.key]) ? (
+          <ListGroup title="Follow us">
+            {SOCIAL.filter((n) => settings.social[n.key]).map((n, i, all) => (
+              <ListRow
+                key={n.key}
+                title={n.name}
+                subtitle={`RoomPay on ${n.name}`}
+                right={<ExternalLink size={16} color={colors.muted} />}
+                onPress={() => void Linking.openURL(settings.social[n.key])}
+                divider={i < all.length - 1}
+              />
+            ))}
+          </ListGroup>
+        ) : null}
 
         {/* WhatsApp logo from the asset the owner supplied (CLAUDE.md §7: never redraw it). */}
         <View className="flex-row items-center gap-3 rounded-3xl border border-success/30 bg-success/10 p-4">
@@ -95,7 +121,7 @@ export default function ProfileScreen() {
           </View>
           <View className="flex-1">
             <Text className="font-sans-bold text-[15px] text-ink">Join the WhatsApp group</Text>
-            <Text className="font-sans text-xs text-muted">News, tips and help from the Ronpay team</Text>
+            <Text className="font-sans text-xs text-muted">News, tips and help from the RoomPay team</Text>
           </View>
           <Pressable
             onPress={settings ? () => void Linking.openURL(settings.whatsappGroupUrl) : undefined}

@@ -1,16 +1,12 @@
 import { useState } from 'react';
-import { Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
-import * as ImagePicker from 'expo-image-picker';
-import { Upload, X } from 'lucide-react-native';
 
 import { BackHeader, Button, CopyRow, Input, NoticeBox, QueryState, Select } from '@/components/ui';
 import { isApiError, type DepositAccounts } from '@/lib/api';
 import { useConfig, useIdempotencyKey, useSubmitDeposit } from '@/lib/api/hooks';
-import { formatUsd, parseUsd } from '@/lib/money';
-import { colors } from '@/lib/theme';
-import { format } from '@/lib/format';
+import { parseUsd } from '@/lib/money';
 
 /** One list for every method: `mobile:zaad`, `bank:salaam`, … */
 type MethodKey = `mobile:${string}` | `bank:${string}`;
@@ -34,62 +30,39 @@ function DepositBody({ accounts }: { accounts: DepositAccounts }) {
   const [method, setMethod] = useState<MethodKey>(`mobile:${accounts.mobile[0].key}`);
   const [amount, setAmount] = useState('');
   const [payer, setPayer] = useState('');
+  const [payerAccount, setPayerAccount] = useState('');
   const [reference, setReference] = useState('');
-  const [receipt, setReceipt] = useState<string | null>(null);
-  const [errors, setErrors] = useState<{ amount?: string; payer?: string; reference?: string }>({});
-  const [sent, setSent] = useState<{ amount: bigint; method: string } | null>(null);
+  const [errors, setErrors] = useState<{ amount?: string; payer?: string; payerAccount?: string; reference?: string }>({});
 
   const [kindPart, keyPart] = method.split(':');
   const kind = kindPart === 'bank' ? 'bank' : 'mobile';
   const m = accounts.mobile.find((x) => x.key === keyPart) ?? accounts.mobile[0];
   const b = accounts.banks.find((x) => x.key === keyPart) ?? accounts.banks[0];
   const bankName = (key: string, name: string) => (key === 'other' ? 'Other bank' : name);
-  const methodName = kind === 'mobile' ? m.name : bankName(b.key, b.name);
-
-  async function pickReceipt() {
-    const res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.7 });
-    if (!res.canceled && res.assets[0]) setReceipt(res.assets[0].uri);
-  }
 
   function submit() {
     const units = parseUsd(amount);
     const next = {
       amount: units ? undefined : 'Enter an amount, for example 25.00',
       payer: payer.trim() ? undefined : 'Enter the number or name you paid from',
+      payerAccount: kind === 'bank' && payerAccount.replace(/s/g, '').length < 4 ? 'Enter the account number you paid from' : undefined,
       reference: reference.trim() ? undefined : 'Enter the transaction reference',
     };
     setErrors(next);
-    if (!units || next.payer || next.reference) return;
+    if (!units || next.payer || next.payerAccount || next.reference) return;
     submitDeposit.mutate(
-      { req: { method, amount: units, payer, reference, receiptUri: receipt ?? undefined }, key: key.get() },
+      { req: { method, amount: units, payer, payerAccount: kind === 'bank' ? payerAccount : undefined, reference }, key: key.get() },
       {
-        onSuccess: () => {
+        onSuccess: ({ id }) => {
           key.renew();
-          setSent({ amount: units, method: methodName });
+          // The receipt, like a payment app shows after paying.
+          router.replace({ pathname: '/tx/[id]', params: { id, fresh: '1' } });
         },
         onError: (e) => {
           key.renew();
           if (isApiError(e) && e.code === 'DUPLICATE_REFERENCE') setErrors({ reference: 'This reference was already sent. Check your wallet history.' });
         },
       },
-    );
-  }
-
-  if (sent) {
-    return (
-      <>
-        <View className="flex-1 gap-4 px-4 pt-3">
-          <BackHeader title="Deposit" />
-          <NoticeBox
-            tone="success"
-            title="Deposit sent for review"
-            body={format('{amount} by {method} is pending. We will notify you when it is approved.', { amount: formatUsd(sent.amount), method: sent.method })}
-          />
-        </View>
-        <View className="border-t border-border px-4 py-3">
-          <Button label="Back to Home" fullWidth onPress={() => router.replace('/')} />
-        </View>
-      </>
     );
   }
 
@@ -153,6 +126,19 @@ function DepositBody({ accounts }: { accounts: DepositAccounts }) {
               error={errors.payer}
             />
           </View>
+          {kind === 'bank' ? (
+            <Input
+              label="Your account number"
+              value={payerAccount}
+              onChangeText={setPayerAccount}
+              mono
+              keyboardType="number-pad"
+              placeholder="The account you paid from"
+              hint="So our team can find your transfer quickly."
+              maxLength={34}
+              error={errors.payerAccount}
+            />
+          ) : null}
           <Input
             label="Transaction reference"
             value={reference}
@@ -162,32 +148,6 @@ function DepositBody({ accounts }: { accounts: DepositAccounts }) {
             placeholder={kind === 'mobile' ? 'From your payment SMS' : 'Bank transfer reference'}
             error={errors.reference}
           />
-
-          {receipt ? (
-            <View className="flex-row items-center gap-3 rounded-2xl border border-border bg-surface p-2.5">
-              <Image source={{ uri: receipt }} className="h-12 w-12 rounded-xl" accessibilityIgnoresInvertColors />
-              <Pressable onPress={pickReceipt} accessibilityRole="button" className="min-h-touch flex-1 justify-center">
-                <Text className="font-sans-semibold text-[13px] text-ink">Receipt attached · tap to change</Text>
-              </Pressable>
-              <Pressable
-                onPress={() => setReceipt(null)}
-                accessibilityRole="button"
-                accessibilityLabel="Remove receipt"
-                className="min-h-touch min-w-touch items-center justify-center"
-              >
-                <X size={18} color={colors.muted} />
-              </Pressable>
-            </View>
-          ) : (
-            <Pressable
-              onPress={pickReceipt}
-              accessibilityRole="button"
-              className="min-h-touch flex-row items-center justify-center gap-2 rounded-2xl border border-dashed border-border py-3.5 active:opacity-80"
-            >
-              <Upload size={16} color={colors.muted} />
-              <Text className="font-sans-semibold text-[13px] text-muted">Attach receipt (optional)</Text>
-            </Pressable>
-          )}
 
           {/* Admin-editable setting in the real app (CLAUDE.md §4.3). */}
           <NoticeBox tone="warning" title="Deposits are confirmed in less than 30 minutes after our team checks your payment." />

@@ -1,5 +1,5 @@
 import { Text, View } from 'react-native';
-import { Gift } from 'lucide-react-native';
+import { Check, Gift } from 'lucide-react-native';
 
 import { Button, HexBadge } from '@/components/ui';
 import { cn } from '@/lib/cn';
@@ -51,8 +51,16 @@ export function DailyRewardCard({
           const done = claimedDays.includes(i);
           const today = i === todayIndex && !claimedToday;
           return (
-            <View key={d} className="items-center gap-1.5">
-              <HexBadge tone={done || today ? 'gold' : 'blue'} variant={done ? 'filled' : today ? 'outline' : 'empty'} size={34} />
+            <View
+              key={d}
+              className="items-center gap-1.5"
+              accessible
+              accessibilityLabel={`${d}: ${done ? 'claimed' : today ? 'ready to claim' : i < todayIndex ? 'not claimed' : 'coming'}`}
+            >
+              {/* A claimed day gets a check mark on the gold hexagon. */}
+              <HexBadge tone={done || today ? 'gold' : 'blue'} variant={done ? 'filled' : today ? 'outline' : 'empty'} size={34}>
+                {done ? <Check size={17} color={colors.bg} strokeWidth={3.2} /> : null}
+              </HexBadge>
               <Text
                 className={cn(
                   'text-xs',

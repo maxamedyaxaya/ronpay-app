@@ -3,7 +3,13 @@ import { usd } from '@/lib/money';
 import { ApiError } from '../errors';
 import type { TierKey } from '@/lib/theme';
 
-import type { CatalogItem, DepositAccounts, Leader, NotificationKind, Settings } from '../types';
+import { Image, type ImageSourcePropType } from 'react-native';
+
+import posterDaily from '@/assets/posters/poster-daily.jpg';
+import posterInvite from '@/assets/posters/poster-invite.jpg';
+import posterRoyal from '@/assets/posters/poster-royal.jpg';
+
+import type { CatalogItem, DepositAccounts, Leader, NotificationKind, Poster, Settings } from '../types';
 
 /**
  * The mock server's memory. It lives only while the app runs (a reload starts fresh).
@@ -38,6 +44,8 @@ export type DepositRow = {
   methodName: string;
   amount: bigint;
   payer: string;
+  /** Bank transfers: the account number the member paid from. */
+  payerAccount?: string;
   reference: string;
   status: 'PENDING' | 'APPROVED' | 'REJECTED';
   at: Date;
@@ -47,7 +55,10 @@ export type WithdrawalRow = {
   id: string;
   method: string;
   number: string;
+  /** The full amount taken from the wallet (and locked). */
   amount: bigint;
+  /** Commission kept from `amount`; the member receives amount − fee (CLAUDE.md §4.7). */
+  fee: bigint;
   status: 'PENDING' | 'APPROVED' | 'PAID' | 'REJECTED';
   payoutRef?: string;
   at: Date;
@@ -94,7 +105,28 @@ const settings: Settings = {
   // Placeholders until the owner gives the real number and group link.
   supportWhatsApp: '252630000000',
   whatsappGroupUrl: 'https://chat.whatsapp.com/REPLACE-WITH-GROUP-LINK',
+  // PLACEHOLDER links until the owner gives the real accounts (admin-editable).
+  social: {
+    facebook: 'https://www.facebook.com/',
+    tiktok: 'https://www.tiktok.com/',
+    instagram: 'https://www.instagram.com/',
+    youtube: 'https://www.youtube.com/',
+    x: 'https://x.com/',
+    telegram: 'https://t.me/',
+  },
 };
+
+/**
+ * Home posters. The admin will upload these; until then, three demo posters from the app (photos made with Gemini for the demo; originals in assets/posters/source)
+ * itself (in development they are served by the Expo server, like any uploaded image URL).
+ */
+type PosterRow = Poster & { order: number; active: boolean };
+const assetUrl = (m: ImageSourcePropType) => Image.resolveAssetSource(m)?.uri ?? '';
+const posters: PosterRow[] = [
+  { id: 'po1', order: 1, active: true, title: 'Invite friends, earn together. Share your code and get rewarded when they join.', imageUrl: assetUrl(posterInvite), link: '/team' },
+  { id: 'po2', order: 2, active: true, title: 'A reward every single day. Own a package and claim your reward daily.', imageUrl: assetUrl(posterDaily) },
+  { id: 'po3', order: 3, active: true, title: 'Royal Diamond: the top package for top earners.', imageUrl: assetUrl(posterRoyal), link: '/packages' },
+];
 
 const catalog: CatalogItem[] = [
   { tier: 'bronze', price: usd(1) },
@@ -110,14 +142,14 @@ const linkReward = (tier: TierKey) => (priceOf(tier) * BigInt(settings.packageLi
 /** PLACEHOLDER numbers — the owner fills in the real ones in admin. */
 const depositAccounts: DepositAccounts = {
   mobile: [
-    { key: 'zaad', name: 'Zaad', merchant: '000 000', merchantName: 'Ronpay Ltd' },
-    { key: 'evc', name: 'EVC Plus', merchant: '000 001', merchantName: 'Ronpay Ltd' },
-    { key: 'edahab', name: 'eDahab', merchant: '000 002', merchantName: 'Ronpay Ltd' },
-    { key: 'sahal', name: 'Sahal', merchant: '000 003', merchantName: 'Ronpay Ltd' },
+    { key: 'zaad', name: 'Zaad', merchant: '000 000', merchantName: 'RoomPay Ltd' },
+    { key: 'evc', name: 'EVC Plus', merchant: '000 001', merchantName: 'RoomPay Ltd' },
+    { key: 'edahab', name: 'eDahab', merchant: '000 002', merchantName: 'RoomPay Ltd' },
+    { key: 'sahal', name: 'Sahal', merchant: '000 003', merchantName: 'RoomPay Ltd' },
   ],
   banks: [
-    { key: 'salaam', name: 'Salaam Bank', short: 'SB', accountName: 'Ronpay Ltd', accountNumber: '0000 0000 0000', branch: 'Hargeisa main branch' },
-    { key: 'other', name: 'Other bank', short: '+', accountName: 'Ronpay Ltd', accountNumber: '0000 0000 0001', branch: 'Hargeisa' },
+    { key: 'salaam', name: 'Salaam Bank', short: 'SB', accountName: 'RoomPay Ltd', accountNumber: '0000 0000 0000', branch: 'Hargeisa main branch' },
+    { key: 'other', name: 'Other bank', short: '+', accountName: 'RoomPay Ltd', accountNumber: '0000 0000 0001', branch: 'Hargeisa' },
   ],
 };
 
@@ -221,9 +253,9 @@ export function seed(newMember?: NewProfile) {
   ];
 
   const withdrawals: WithdrawalRow[] = !demo ? [] : [
-    { id: 'w1', method: 'Zaad', number: '063 ••• 7781', amount: usd(10), status: 'PAID', payoutRef: 'TX123', at: ago(12, 16, 40) },
+    { id: 'w1', method: 'Zaad', number: '063 ••• 7781', amount: usd(10), fee: 0n, status: 'PAID', payoutRef: 'TX123', at: ago(12, 16, 40) },
     // Chosen so the ledger adds up to the brief's sample balance of $12.30 (plus any daily rewards this week).
-    { id: 'w2', method: 'Zaad', number: '063 ••• 7781', amount: 422500n, status: 'PAID', payoutRef: 'TX131', at: ago(7, 12, 0) },
+    { id: 'w2', method: 'Zaad', number: '063 ••• 7781', amount: 422500n, fee: 0n, status: 'PAID', payoutRef: 'TX131', at: ago(7, 12, 0) },
   ];
 
   const ledger: LedgerEntry[] = [];
@@ -261,7 +293,9 @@ export function seed(newMember?: NewProfile) {
     settings,
     catalog,
     depositAccounts,
-    withdraw: { minimum: usd(10), dailyLimit: usd(200) },
+    // feePercent: starting value 5% until the client confirms (admin-editable).
+    withdraw: { minimum: usd(10), dailyLimit: usd(200), feePercent: 5 },
+    posters,
     weeklyTotal,
     dailyAmount,
     profile: (newMember
@@ -298,12 +332,18 @@ export type Db = ReturnType<typeof seed>;
 /** The data of the member who is logged in (set by ./auth from the session token). */
 export const session: { current: Db | null } = { current: null };
 
+/** The names of a member's data (ledger, deposits, packages, …). */
+const DB_KEYS = new Set<PropertyKey>(Object.keys(seed()));
+
 /**
  * `db.x` always means "x of the logged-in member", so the server functions stay simple.
  * Without a session every call fails with UNAUTHENTICATED, like the real API would.
+ * Anything that isn't member data (e.g. React's live reload checking `prototype`) just gets
+ * undefined, so looking at this object can never crash the app.
  */
 export const db = new Proxy({} as Db, {
   get(_target, key) {
+    if (!DB_KEYS.has(key)) return undefined;
     if (!session.current) throw new ApiError('UNAUTHENTICATED', 'Please log in again');
     return session.current[key as keyof Db];
   },

@@ -21,6 +21,7 @@ export const useConfig = () => useQuery({ queryKey: ['config'], queryFn: api.get
 export const useProfile = () => useQuery({ queryKey: ['profile'], queryFn: api.getProfile });
 export const useHome = () => useQuery({ queryKey: ['home'], queryFn: api.getHome });
 export const useWallet = () => useQuery({ queryKey: ['wallet'], queryFn: api.getWallet });
+export const useTransaction = (id: string) => useQuery({ queryKey: ['wallet', 'tx', id], queryFn: () => api.getTransaction(id) });
 export const usePackages = () => useQuery({ queryKey: ['packages'], queryFn: api.getPackages });
 export const usePackage = (id: string) => useQuery({ queryKey: ['packages', id], queryFn: () => api.getPackage(id) });
 export const useTeam = () => useQuery({ queryKey: ['team'], queryFn: api.getTeam });
@@ -60,7 +61,7 @@ function useRefreshAll() {
 export function useBuyPackage() {
   const refresh = useRefreshAll();
   return useMutation({
-    mutationFn: ({ tier, key }: { tier: TierKey; key: string }) => api.buyPackage(tier, key),
+    mutationFn: ({ tier, key, code }: { tier: TierKey; key: string; code?: string }) => api.buyPackage(tier, key, code),
     onSuccess: refresh,
   });
 }
@@ -85,6 +86,14 @@ export function useClaimDaily() {
   const refresh = useRefreshAll();
   return useMutation({
     mutationFn: ({ key }: { key: string }) => api.claimDaily(key),
+    onSuccess: refresh,
+  });
+}
+
+export function useDevAdminAction() {
+  const refresh = useRefreshAll();
+  return useMutation({
+    mutationFn: ({ id, action }: { id: string; action: 'approve' | 'reject' | 'pay' }) => api.devAdminAction(id, action),
     onSuccess: refresh,
   });
 }

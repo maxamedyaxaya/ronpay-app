@@ -5,6 +5,7 @@ import { useRouter } from 'expo-router';
 import { Search } from 'lucide-react-native';
 
 import { Chip, QueryState, ScreenHeader } from '@/components/ui';
+import { DevPendingDeposits } from '@/components/wallet/DevPendingDeposits';
 import { TxRow, useTxText } from '@/components/wallet/TxRow';
 import { WalletBalanceCard } from '@/components/wallet/WalletBalanceCard';
 import type { TxKind, Wallet } from '@/lib/api';
@@ -62,6 +63,8 @@ function WalletBody({ w }: { w: Wallet }) {
         onDeposit={() => router.push('/deposit')}
         onWithdraw={() => router.push('/withdraw')}
       />
+
+      <DevPendingDeposits history={w.history} />
 
       <View className="flex-row gap-2.5">
         {mini.map((m) => (

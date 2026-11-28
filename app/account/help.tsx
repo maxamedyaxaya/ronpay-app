@@ -53,13 +53,13 @@ function faq(c: Config): { q: string; a: string }[] {
 
 // PLACEHOLDER: the owner must replace these with the real Terms and Privacy Policy.
 const TERMS = [
-  'These Terms are a placeholder and will be replaced by the official Ronpay Terms of Use.',
-  'By using Ronpay you agree to give true information, to use only payment accounts in your own name, and not to create more than one account.',
-  'Rewards are paid according to the rules shown in the app. Ronpay may hold rewards from accounts that break these rules.',
+  'These Terms are a placeholder and will be replaced by the official RoomPay Terms of Use.',
+  'By using RoomPay you agree to give true information, to use only payment accounts in your own name, and not to create more than one account.',
+  'Rewards are paid according to the rules shown in the app. RoomPay may hold rewards from accounts that break these rules.',
 ];
 const PRIVACY = [
-  'This Privacy Policy is a placeholder and will be replaced by the official Ronpay Privacy Policy.',
-  'Ronpay keeps your name, email, withdrawal number and payment history to run your account and pay you.',
+  'This Privacy Policy is a placeholder and will be replaced by the official RoomPay Privacy Policy.',
+  'RoomPay keeps your name, email, withdrawal number and payment history to run your account and pay you.',
   'We never share your PIN or password, and staff will never ask for them.',
 ];
 

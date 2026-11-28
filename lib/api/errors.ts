@@ -22,7 +22,8 @@ export type ApiErrorCode =
   | 'INVITE_NOT_FOUND'
   | 'PIN_NOT_SET'
   | 'PIN_LOCKED'
-  | 'NO_WITHDRAW_NUMBER';
+  | 'NO_WITHDRAW_NUMBER'
+  | 'NO_FREE_SLOTS';
 
 export class ApiError extends Error {
   constructor(

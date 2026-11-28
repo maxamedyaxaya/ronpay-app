@@ -38,7 +38,7 @@ export default function WelcomeScreen() {
         <View className="items-center gap-4 pt-6">
           <AuthLogo size={140} />
           <View className="items-center gap-1">
-            <Text className="font-sans-extrabold text-[34px] text-ink">Ronpay</Text>
+            <Text className="font-sans-extrabold text-[34px] text-ink">RoomPay</Text>
             <Text className="font-sans-bold text-[11px] tracking-[3px] text-muted">INVITE · EARN · GROW</Text>
           </View>
           <Text className="max-w-[300px] text-center font-sans text-[15px] leading-[22px] text-ink/85">

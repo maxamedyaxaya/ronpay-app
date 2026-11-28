@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "Ronpay",
+    "name": "RoomPay",
     "slug": "roonpay",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -34,13 +34,6 @@
           "imageWidth": 200,
           "resizeMode": "contain",
           "backgroundColor": "#070B18"
-        }
-      ],
-      [
-        "expo-image-picker",
-        {
-          "photosPermission": "Ronpay uses your photos only to attach a payment receipt to a deposit.",
-          "cameraPermission": false
         }
       ],
       "expo-secure-store"

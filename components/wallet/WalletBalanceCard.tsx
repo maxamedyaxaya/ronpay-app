@@ -39,7 +39,7 @@ export function WalletBalanceCard({ available, locked, onDeposit, onWithdraw }: 
 
       <View className="mt-5 flex-row gap-3">
         <Button label="Deposit" icon={Plus} variant="light" className="flex-1" onPress={onDeposit} />
-        <Button label="Withdraw" icon={ArrowUpRight} variant="glass" className="flex-1" onPress={onWithdraw} />
+        <Button label="Withdraw" icon={ArrowUpRight} variant="dark" className="flex-1" onPress={onWithdraw} />
       </View>
     </View>
   );

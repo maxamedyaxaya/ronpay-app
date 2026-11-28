@@ -1,8 +1,11 @@
 import { INVITE_CODE_CHARS, INVITE_CODE_LENGTH, INVITE_CODE_PATTERN, cleanInviteCode } from '@/lib/invite';
 
+import { percentOf } from '@/lib/money';
+import type { TierKey } from '@/lib/theme';
+
 import { ApiError } from '../errors';
-import type { Inviter, Session, SignUpRequest } from '../types';
-import { seed, session, type Db } from './db';
+import type { CodeOwner, Inviter, Session, SignUpRequest } from '../types';
+import { seed, session, type Db, type PackageRow } from './db';
 
 /**
  * Pretend accounts server (CLAUDE.md §4.1): email + password only, one account per email.
@@ -93,7 +96,7 @@ function current(): Account {
 
 /** Development only: stands in for the email the real server sends. Never runs in a release build. */
 function pretendEmail(to: string, what: string, code: string) {
-  if (__DEV__) console.log(`[pretend email] to ${to}: your Ronpay ${what} code is ${code}`);
+  if (__DEV__) console.log(`[pretend email] to ${to}: your RoomPay ${what} code is ${code}`);
 }
 
 function issueCode(email: string, what: string): Code {
@@ -238,13 +241,19 @@ export async function getMyInviteCode(): Promise<string> {
  * Invite reward (CLAUDE.md §4.5.1): paid to the inviter once, when the invited member buys
  * their first package. Called by the purchase in the same step as the purchase itself.
  */
-export function payInviteRewardOnFirstPurchase(buyer: Db, tier: Db['packages'][number]['tier']) {
+export function payInviteRewardOnFirstPurchase(buyer: Db, tier: TierKey, linkOwnerId?: string) {
   const account = accounts.find((a) => a.data === buyer);
   if (!account?.inviterId || buyer.packages.length !== 1) return;
   const inviter = accounts.find((a) => a.id === account.inviterId);
   if (!inviter) return;
-  const reward = inviter.data.settings.inviteReward;
   const row = inviter.data.team.find((m) => m.id === account.id);
+  // First package bought through the inviter's own package link (or code): the inviter gets
+  // only the package-link reward, not the $0.05 as well (CLAUDE.md §4.5.2).
+  if (linkOwnerId === inviter.id) {
+    if (row) row.tier = tier;
+    return;
+  }
+  const reward = inviter.data.settings.inviteReward;
   if (row) {
     row.tier = tier;
     row.reward = reward;
@@ -259,4 +268,58 @@ export function payInviteRewardOnFirstPurchase(buyer: Db, tier: Db['packages'][n
     at: new Date(),
     unread: true,
   });
+}
+
+// ---------- Member code at checkout (works like a package link, CLAUDE.md §4.5.2) ----------
+
+type CodeLink = { owner: Account; pkg: PackageRow; slotsLeft: number };
+
+/**
+ * Finds the package link a code at checkout points to: the code owner's OLDEST package of the
+ * same tier that still has free slots. Throws when the code can't be used, so nothing is written.
+ */
+export function findCodeLink(buyer: Db, typed: string, tier: TierKey): CodeLink {
+  const owner = byInviteCode(typed);
+  if (!owner) throw new ApiError('INVITE_NOT_FOUND', 'No member has this code');
+  // A member can never use their own link or code (same account; the real API also checks the device).
+  if (owner.data === buyer) throw new ApiError('SELF_INVITE', 'This is your own code');
+  const slots = owner.data.settings.packageLinkSlots;
+  const pkg = [...owner.data.packages]
+    .sort((a, b) => a.boughtAt.getTime() - b.boughtAt.getTime())
+    .find((p) => p.tier === tier && p.buyers.length < slots);
+  if (!pkg) {
+    throw new ApiError('NO_FREE_SLOTS', 'This member has no package of this tier with free slots', {
+      name: owner.data.profile.name.split(' ')[0],
+    });
+  }
+  return { owner, pkg, slotsLeft: slots - pkg.buyers.length };
+}
+
+/** Shows who a code belongs to on Checkout, before paying. */
+export async function getCodeOwner(code: string, tier: TierKey): Promise<CodeOwner> {
+  await delay();
+  const buyer = current().data;
+  const { owner, slotsLeft } = findCodeLink(buyer, code, tier);
+  return { name: owner.data.profile.name, initials: owner.data.profile.initials, slotsLeft };
+}
+
+/**
+ * Pays the code owner the package-link reward and uses one slot. Called by the purchase in the
+ * same step, after findCodeLink() checked everything (the real API locks the package-link row,
+ * so two buyers can never take the same last slot). Returns the owner's account id.
+ */
+export function payCodeLinkReward(buyer: Db, link: CodeLink, tier: TierKey, price: bigint): string {
+  const { owner, pkg } = link;
+  const o = owner.data;
+  const reward = percentOf(price, o.settings.packageLinkRewardPercent);
+  const now = new Date();
+  const name = buyer.profile.name;
+  pkg.buyers.push({ name, initials: buyer.profile.initials, at: now });
+  o.ledger.push({ id: o.nextId('l'), type: 'PACKAGE_LINK_REWARD', amount: reward, at: now, name, tier, refId: pkg.id });
+  o.notifications.unshift({ id: o.nextId('n'), kind: 'linkSale', values: { name: name.split(' ')[0] }, amount: reward, tier, at: now, unread: true });
+  const left = o.settings.packageLinkSlots - pkg.buyers.length;
+  if (left > 0 && left <= 2) {
+    o.notifications.unshift({ id: o.nextId('n'), kind: 'slotsLow', values: { count: left }, tier, at: now, unread: true });
+  }
+  return owner.id;
 }

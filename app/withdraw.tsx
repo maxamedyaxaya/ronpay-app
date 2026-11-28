@@ -1,20 +1,20 @@
-import { useState } from 'react';
+import { useRef, useState, type ComponentRef } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
-import { ChevronRight, Clock, Lock } from 'lucide-react-native';
+import { ChevronRight, Clock, Lock, Pencil } from 'lucide-react-native';
 
 import { BackHeader, Button, Input, NoticeBox, QueryState } from '@/components/ui';
 import { isApiError, type Config, type Profile } from '@/lib/api';
 import { both, useConfig, useIdempotencyKey, useProfile, useRequestWithdrawal, useWallet } from '@/lib/api/hooks';
 import { cn } from '@/lib/cn';
 import { timeOf } from '@/lib/dates';
-import { formatUsd, parseUsd, usd } from '@/lib/money';
+import { formatPercent, formatUsd, parseUsd, percentOf, usd } from '@/lib/money';
 import { colors } from '@/lib/theme';
 import { format } from '@/lib/format';
 
 // Design reference: docs/RoonPay-UI-Design-v1.1.pdf, page 13 (right). Rules: CLAUDE.md §4.7
-// (minimum, daily limit, no fee, amount locked, PIN required). The checks here only help the
+// (minimum, daily limit, commission, amount locked, PIN required). The checks here only help the
 // member; the API checks everything again.
 export default function WithdrawScreen() {
   const wallet = useWallet();
@@ -31,18 +31,23 @@ export default function WithdrawScreen() {
 
 function WithdrawBody({ available, config, profile }: { available: bigint; config: Config; profile: Profile }) {
   const router = useRouter();
-  const { minimum, dailyLimit } = config.withdraw;
+  const { minimum, dailyLimit, feePercent } = config.withdraw;
   const { withdrawMethod: method, withdrawNumber: number } = profile;
   const request = useRequestWithdrawal();
   const key = useIdempotencyKey();
 
   const [text, setText] = useState(formatUsd(minimum).slice(1));
-  const [step, setStep] = useState<'amount' | 'pin' | 'done'>('amount');
+  const [step, setStep] = useState<'amount' | 'pin'>('amount');
+  const [focused, setFocused] = useState(false);
+  const input = useRef<ComponentRef<typeof TextInput>>(null);
   const [pin, setPin] = useState('');
   const [error, setError] = useState<string | undefined>();
   const [pinError, setPinError] = useState<string | undefined>();
 
   const amount = parseUsd(text);
+  // Same rounding as the API (down to $0.0001); the API's numbers are the ones that count.
+  const fee = amount ? percentOf(amount, feePercent) : null;
+  const receive = amount && fee !== null ? amount - fee : null;
   const max = available < dailyLimit ? available : dailyLimit;
 
   // Quick picks: the minimum, two whole dollars above it (if affordable), and Max.
@@ -72,9 +77,10 @@ function WithdrawBody({ available, config, profile }: { available: bigint; confi
     request.mutate(
       { req: { amount, pin }, key: key.get() },
       {
-        onSuccess: () => {
+        onSuccess: ({ id }) => {
           key.renew();
-          setStep('done');
+          // The receipt, like a payment app shows after sending.
+          router.replace({ pathname: '/tx/[id]', params: { id, fresh: '1' } });
         },
         onError: (e) => {
           // A refused request is final for this key; a new try gets a new key.
@@ -105,24 +111,6 @@ function WithdrawBody({ available, config, profile }: { available: bigint; confi
           }
         },
       },
-    );
-  }
-
-  if (step === 'done' && amount) {
-    return (
-      <>
-        <View className="flex-1 gap-4 px-4 pt-3">
-          <BackHeader title="Withdraw" />
-          <NoticeBox
-            tone="success"
-            title="Withdrawal requested"
-            body={format('{amount} is locked and will be sent to {number}.', { amount: formatUsd(amount), number: `${method} · ${number}` })}
-          />
-        </View>
-        <View className="border-t border-border px-4 py-3">
-          <Button label="Back to Home" fullWidth onPress={() => router.replace('/')} />
-        </View>
-      </>
     );
   }
 
@@ -162,29 +150,55 @@ function WithdrawBody({ available, config, profile }: { available: bigint; confi
           <BackHeader title="Withdraw" />
 
           <View className={cn('rounded-3xl border bg-surface p-4', error ? 'border-danger' : 'border-border')}>
-            <Text className="text-center font-sans text-xs text-muted">Amount to withdraw</Text>
-            <View className="flex-row items-center justify-center">
-              <Text className="font-sans-extrabold text-[40px] text-ink">$</Text>
+            <Text className="font-sans-semibold text-xs text-muted">Enter amount</Text>
+            {/* A real text field (border, pencil, cursor) so it's clear any amount can be typed. */}
+            <Pressable
+              onPress={() => input.current?.focus()}
+              disabled={step !== 'amount'}
+              accessibilityElementsHidden
+              importantForAccessibility="no-hide-descendants"
+              className={cn(
+                'mt-2 flex-row items-center rounded-2xl border-2 bg-bg px-4',
+                error ? 'border-danger' : focused ? 'border-primary' : 'border-border',
+              )}
+            >
+              <Text className="font-sans-extrabold text-[36px] text-muted">$</Text>
               <TextInput
+                ref={input}
                 value={text}
                 onChangeText={(t) => {
-                  setText(t);
+                  setText(t.replace(/[^d.]/g, ''));
                   setError(undefined);
                 }}
+                onFocus={() => setFocused(true)}
+                onBlur={() => setFocused(false)}
+                selectTextOnFocus
                 keyboardType="decimal-pad"
-                accessibilityLabel="Amount in USD"
+                accessibilityLabel="Amount in USD. Type any amount."
                 editable={step === 'amount'}
-                className="min-w-[60px] py-1 font-sans-extrabold text-[40px] text-ink"
+                cursorColor={colors.primary}
+                selectionColor={colors.primary}
+                className="flex-1 py-2 pl-1 font-sans-extrabold text-[36px] text-ink"
                 placeholder="0.00"
                 placeholderTextColor={colors.muted}
               />
-            </View>
-            <View className="flex-row justify-between">
+              {step === 'amount' ? (
+                <View className="h-10 w-10 items-center justify-center rounded-xl bg-primary/15">
+                  <Pencil size={18} color={colors.blue} />
+                </View>
+              ) : null}
+            </Pressable>
+            {step === 'amount' ? (
+              <Text className="mt-1.5 font-sans text-[11px] text-muted">Tap the box to type any amount, or pick one below.</Text>
+            ) : null}
+            <View className="mt-2 flex-row justify-between">
               <Text className="font-sans text-[11px] text-muted">{format('Min {amount}', { amount: formatUsd(minimum) })}</Text>
               <Text className="font-sans text-[11px] text-muted">{format('Available {amount}', { amount: formatUsd(available) })}</Text>
             </View>
             {step === 'amount' && (
-              <View className="mt-3 flex-row gap-2 rounded-2xl border border-border bg-bg p-1">
+              <>
+              <Text className="mt-3 font-sans-semibold text-[11px] text-muted">Quick amounts</Text>
+              <View className="mt-1.5 flex-row gap-2 rounded-2xl border border-border bg-bg p-1">
                 {[...picks.map((p) => ({ key: String(p), label: formatUsd(p, { whole: true }), value: p })), { key: 'max', label: 'Max', value: max }].map(
                   (q) => {
                     const active = amount === q.value;
@@ -205,6 +219,7 @@ function WithdrawBody({ available, config, profile }: { available: bigint; confi
                   },
                 )}
               </View>
+              </>
             )}
             {error ? (
               <Text className="mt-2 text-center font-sans-medium text-xs text-danger" accessibilityLiveRegion="polite">
@@ -237,10 +252,15 @@ function WithdrawBody({ available, config, profile }: { available: bigint; confi
               <Text className="font-sans text-[13px] text-muted">Amount</Text>
               <Text className="font-sans-bold text-[13px] text-ink">{amount ? formatUsd(amount) : '—'}</Text>
             </View>
-            {/* No withdrawal fee (CLAUDE.md §4.7), so the member receives the full amount. */}
+            {/* Commission: admin % of the amount (CLAUDE.md §4.7). The member receives the rest. */}
+            <View className="flex-row justify-between py-1.5">
+              <Text className="font-sans text-[13px] text-muted">{format('Commission ({percent})', { percent: formatPercent(feePercent) })}</Text>
+              <Text className="font-sans-bold text-[13px] text-danger">{fee !== null ? `-${formatUsd(fee)}` : '—'}</Text>
+            </View>
+            <View className="my-1 h-px bg-border" />
             <View className="flex-row justify-between py-1.5">
               <Text className="font-sans-bold text-[13px] text-ink">You receive</Text>
-              <Text className="font-sans-bold text-base text-success">{amount ? formatUsd(amount) : '—'}</Text>
+              <Text className="font-sans-bold text-base text-success">{receive !== null ? formatUsd(receive) : '—'}</Text>
             </View>
           </View>
 

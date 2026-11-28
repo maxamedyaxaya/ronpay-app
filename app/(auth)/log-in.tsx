@@ -88,7 +88,7 @@ export default function LogInScreen() {
 
         <View className="gap-1 border-t border-border px-4 pt-3">
           <Button label="Log in" fullWidth loading={logIn.isPending} onPress={submit} />
-          <TextLink text="New to Ronpay?" link="Create account" onPress={() => router.replace('/sign-up')} />
+          <TextLink text="New to RoomPay?" link="Create account" onPress={() => router.replace('/sign-up')} />
         </View>
       </KeyboardAvoidingView>
     </SafeAreaView>

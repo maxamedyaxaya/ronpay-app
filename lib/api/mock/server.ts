@@ -19,9 +19,12 @@ import type {
   Wallet,
   WithdrawNumberRequest,
   WithdrawRequest,
+  WithdrawResult,
 } from '../types';
-import { payInviteRewardOnFirstPurchase } from './auth';
-import { ago, db, dayKey, session, weekdayIndex, type LedgerEntry, type PackageRow, type WithdrawalRow } from './db';
+import { formatUsd, percentOf } from '@/lib/money';
+
+import { findCodeLink, payCodeLinkReward, payInviteRewardOnFirstPurchase } from './auth';
+import { ago, db, dayKey, session, weekdayIndex, type DepositRow, type LedgerEntry, type PackageRow, type WithdrawalRow } from './db';
 
 /**
  * Pretend server. Each function follows the money rules of CLAUDE.md §4–§5 the same way the
@@ -83,16 +86,28 @@ const withdrawalStatus: Record<WithdrawalRow['status'], Tx['status']> = {
   REJECTED: 'rejected',
 };
 
+/** A deposit as one history line. Its id is the deposit's id, so it stays the same once approved. */
+const depositTx = (d: DepositRow): Tx & { sort: Date } => ({
+  id: d.id,
+  kind: 'deposit',
+  amount: d.amount,
+  status: d.status === 'APPROVED' ? 'approved' : d.status === 'PENDING' ? 'pending' : 'rejected',
+  at: iso(d.at),
+  sort: d.at,
+  method: d.methodName,
+  ref: d.reference,
+  payer: d.payer,
+  payerAccount: d.payerAccount,
+});
+
 function history(): Tx[] {
   const rows: (Tx & { sort: Date })[] = [];
   for (const e of db.ledger) {
     const base = { id: e.id, amount: e.amount, at: iso(e.at), sort: e.at };
     switch (e.type) {
-      case 'DEPOSIT': {
-        const d = db.deposits.find((x) => x.id === e.refId);
-        rows.push({ ...base, kind: 'deposit', status: 'approved', method: d?.methodName, ref: d?.reference });
+      case 'DEPOSIT':
+        // Listed from db.deposits below (every status), so the line keeps its id after approval.
         break;
-      }
       case 'PACKAGE_PURCHASE':
         rows.push({ ...base, kind: 'purchase', status: 'credited', tier: e.tier });
         break;
@@ -109,11 +124,15 @@ function history(): Tx[] {
         const w = db.withdrawals.find((x) => x.id === e.refId);
         rows.push({
           ...base,
+          // The withdrawal's own id, so the receipt can be opened from the history and after sending.
+          id: w?.id ?? e.id,
           kind: 'withdrawal',
           status: w ? withdrawalStatus[w.status] : 'pending',
           method: w?.method,
           ref: w?.payoutRef,
           number: w?.number,
+          fee: w?.fee,
+          receive: w ? w.amount - w.fee : undefined,
         });
         break;
       }
@@ -122,20 +141,8 @@ function history(): Tx[] {
         break;
     }
   }
-  // Deposits that are not approved have no ledger entry yet, but the member still sees them.
-  for (const d of db.deposits) {
-    if (d.status === 'APPROVED') continue;
-    rows.push({
-      id: d.id,
-      kind: 'deposit',
-      amount: d.amount,
-      status: d.status === 'PENDING' ? 'pending' : 'rejected',
-      at: iso(d.at),
-      sort: d.at,
-      method: d.methodName,
-      ref: d.reference,
-    });
-  }
+  // Every deposit, whatever its status (a pending one has no ledger entry yet, but the member still sees it).
+  for (const d of db.deposits) rows.push(depositTx(d));
   rows.sort((a, b) => b.sort.getTime() - a.sort.getTime());
   return rows.map(({ sort: _sort, ...tx }) => tx);
 }
@@ -279,6 +286,14 @@ export async function getWallet(): Promise<Wallet> {
   return wallet();
 }
 
+/** One history line, for the transaction receipt screen. */
+export async function getTransaction(id: string): Promise<Tx> {
+  await delay();
+  const tx = history().find((t) => t.id === id);
+  if (!tx) throw new ApiError('NOT_FOUND', 'Transaction not found');
+  return tx;
+}
+
 export async function getPackages(): Promise<OwnedPackage[]> {
   await delay();
   return [...db.packages].sort((a, b) => b.boughtAt.getTime() - a.boughtAt.getTime()).map(toPackage);
@@ -314,6 +329,10 @@ export async function getHome(): Promise<Home> {
       invited: db.team.length,
     },
     daily: daily(),
+    posters: [...db.posters]
+      .filter((p) => p.active)
+      .sort((a, b) => a.order - b.order)
+      .map(({ id, imageUrl, title, link }) => ({ id, imageUrl, title, link })),
     packages: [...db.packages].sort((a, b) => b.boughtAt.getTime() - a.boughtAt.getTime()).map(toPackage),
     activity: w.history.slice(0, 3),
   };
@@ -362,23 +381,31 @@ export async function markAllNotificationsRead(): Promise<void> {
 
 // ---------- Money actions ----------
 
-/** Buy a package from the wallet (CLAUDE.md §4.4). */
-export function buyPackage(tier: TierKey, idempotencyKey: string): Promise<OwnedPackage> {
+/**
+ * Buy a package from the wallet (CLAUDE.md §4.4). With `code` (another member's code), the
+ * purchase works like buying through that member's package link (§4.5.2).
+ */
+export function buyPackage(tier: TierKey, idempotencyKey: string, code?: string): Promise<OwnedPackage> {
   return once(idempotencyKey, () => {
+    const buyer = session.current;
+    if (!buyer) throw new ApiError('UNAUTHENTICATED', 'Please log in again');
     const item = db.catalog.find((c) => c.tier === tier);
     if (!item) throw new ApiError('NOT_FOUND', 'Package not found');
+    // Every check first, so a refused code or a low balance writes nothing.
+    const link = code?.trim() ? findCodeLink(buyer, code, tier) : undefined;
     const available = balance();
     if (available < item.price) {
       throw new ApiError('INSUFFICIENT_BALANCE', 'Not enough balance', { missing: item.price - available });
     }
     const now = new Date();
     const row: PackageRow = { id: db.nextId('p'), tier, price: item.price, boughtAt: now, code: newCode(tier), buyers: [] };
-    // Purchase, new package (with its 5-slot link) and notification are written together.
+    // Purchase, new package (with its 5-slot link), rewards and notifications are written together.
     db.ledger.push({ id: db.nextId('l'), type: 'PACKAGE_PURCHASE', amount: -item.price, at: now, tier, refId: row.id });
     db.packages.push(row);
     notify({ kind: 'packageActive', values: {}, tier });
+    const linkOwnerId = link ? payCodeLinkReward(buyer, link, tier, item.price) : undefined;
     // First package of an invited member pays the inviter $0.05, in this same step (CLAUDE.md §4.5.1).
-    if (session.current) payInviteRewardOnFirstPurchase(session.current, tier);
+    payInviteRewardOnFirstPurchase(buyer, tier, linkOwnerId);
     return toPackage(row);
   });
 }
@@ -388,6 +415,9 @@ export function submitDeposit(req: DepositRequest, idempotencyKey: string): Prom
   return once(idempotencyKey, () => {
     const reference = req.reference.trim().toUpperCase();
     if (req.amount <= 0n || !req.payer.trim() || !reference) throw new ApiError('INVALID_INPUT', 'Missing details');
+    const payerAccount = req.payerAccount?.trim().replace(/\s+/g, ' ') || undefined;
+    // Bank transfers need the account number the member paid from, so the admin can match it.
+    if (req.method.startsWith('bank:') && !payerAccount) throw new ApiError('INVALID_INPUT', 'Enter your account number');
     // (method, reference) is unique, so one payment can never be credited twice.
     if (db.deposits.some((d) => d.method === req.method && d.reference === reference)) {
       throw new ApiError('DUPLICATE_REFERENCE', 'This reference was already sent');
@@ -396,13 +426,17 @@ export function submitDeposit(req: DepositRequest, idempotencyKey: string): Prom
     const accounts = group === 'bank' ? db.depositAccounts.banks : db.depositAccounts.mobile;
     const methodName = accounts.find((a) => a.key === key)?.name ?? req.method;
     const id = db.nextId('d');
-    db.deposits.push({ id, method: req.method, methodName, amount: req.amount, payer: req.payer.trim(), reference, status: 'PENDING', at: new Date() });
+    db.deposits.push({ id, method: req.method, methodName, amount: req.amount, payer: req.payer.trim(), payerAccount, reference, status: 'PENDING', at: new Date() });
     return { id };
   });
 }
 
-/** Ask for a withdrawal (CLAUDE.md §4.7). The amount leaves the available balance at once (locked). */
-export function requestWithdrawal(req: WithdrawRequest, idempotencyKey: string): Promise<{ id: string }> {
+/**
+ * Ask for a withdrawal (CLAUDE.md §4.7). The full amount leaves the available balance at once
+ * (locked). A commission (admin % of the amount, rounded down) is kept; the member receives the rest.
+ * The minimum and the daily limit count the full amount.
+ */
+export function requestWithdrawal(req: WithdrawRequest, idempotencyKey: string): Promise<WithdrawResult> {
   return once(idempotencyKey, () => {
     if (!db.profile.emailConfirmed) throw new ApiError('EMAIL_NOT_CONFIRMED', 'Confirm your email first');
     if (!db.profile.withdrawNumber || !db.profile.withdrawMethod) throw new ApiError('NO_WITHDRAW_NUMBER', 'Add a withdrawal number first');
@@ -423,10 +457,12 @@ export function requestWithdrawal(req: WithdrawRequest, idempotencyKey: string):
     const id = db.nextId('w');
     const method = db.profile.withdrawMethod;
     const last4 = db.profile.withdrawNumber.replace(/\D/g, '').slice(-4);
-    db.withdrawals.push({ id, method, number: `••• ${last4}`, amount: req.amount, status: 'PENDING', at: now });
+    const fee = percentOf(req.amount, db.withdraw.feePercent);
+    const receive = req.amount - fee;
+    db.withdrawals.push({ id, method, number: `••• ${last4}`, amount: req.amount, fee, status: 'PENDING', at: now });
     db.ledger.push({ id: db.nextId('l'), type: 'WITHDRAWAL', amount: -req.amount, at: now, refId: id });
-    notify({ kind: 'withdrawalRequested', values: { method }, amount: req.amount });
-    return { id };
+    notify({ kind: 'withdrawalRequested', values: { method, receive: formatUsd(receive) }, amount: req.amount });
+    return { id, fee, receive };
   });
 }
 
@@ -463,7 +499,8 @@ export const mockAdmin = {
     if (!w) return;
     w.status = 'PAID';
     w.payoutRef = payoutRef;
-    notify({ kind: 'withdrawalPaid', values: { number: w.number, ref: payoutRef }, amount: w.amount });
+    // The notification shows what was actually sent (after the commission).
+    notify({ kind: 'withdrawalPaid', values: { number: w.number, ref: payoutRef }, amount: w.amount - w.fee });
   },
   /** Rejecting unlocks the money with a WITHDRAWAL_REVERSAL entry. */
   rejectWithdrawal(id: string) {
@@ -475,3 +512,19 @@ export const mockAdmin = {
   pendingDeposits: () => db.deposits.filter((d) => d.status === 'PENDING').map((d) => d.id),
   openWithdrawals: () => db.withdrawals.filter((w) => w.status === 'PENDING' || w.status === 'APPROVED').map((w) => w.id),
 };
+
+/**
+ * Development only: lets the "Test mode" buttons on a transaction receipt play the admin, so the
+ * money flows can be tried before the admin panel exists. Does nothing in a release build.
+ */
+export async function devAdminAction(id: string, action: 'approve' | 'reject' | 'pay'): Promise<void> {
+  if (!__DEV__) return;
+  await delay();
+  if (id.startsWith('d')) {
+    if (action === 'approve') mockAdmin.approveDeposit(id);
+    if (action === 'reject') mockAdmin.rejectDeposit(id);
+  } else if (id.startsWith('w')) {
+    if (action === 'pay') mockAdmin.payWithdrawal(id, `TX${Math.floor(100000 + Math.random() * 900000)}`);
+    if (action === 'reject') mockAdmin.rejectWithdrawal(id);
+  }
+}

@@ -87,7 +87,7 @@ function PinForm({ profile }: { profile: Profile }) {
       footer={<Button label={mode === 'set' ? 'Set PIN' : 'Save new PIN'} icon={Lock} fullWidth loading={busy} onPress={submit} />}
     >
       {mode === 'set' ? (
-        <NoticeBox tone="info" title="Every withdrawal is confirmed with this 4-digit PIN" body="Don’t share it with anyone, not even Ronpay staff." />
+        <NoticeBox tone="info" title="Every withdrawal is confirmed with this 4-digit PIN" body="Don’t share it with anyone, not even RoomPay staff." />
       ) : null}
       {mode === 'reset' ? (
         <NoticeBox tone="info" title="Use your account password" body="Enter the password you log in with, then choose a new PIN." />

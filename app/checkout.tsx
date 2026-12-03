@@ -149,7 +149,7 @@ function CheckoutBody({ tier, config, balance: liveBalance }: { tier: TierKey; c
               autoCapitalize="characters"
               autoCorrect={false}
               maxLength={6}
-              hint={code ? (codeComplete ? undefined : 'Codes have 6 letters and numbers') : 'Required. Ask the member who invited you for their code.'}
+              hint={code ? (codeComplete ? undefined : 'Codes have 6 letters and numbers') : 'Required. Ask the member who invited you, or message support on WhatsApp for a code.'}
               error={codeError}
             />
             {owner.data?.house && codeComplete && !codeError ? (
@@ -206,7 +206,14 @@ function CheckoutBody({ tier, config, balance: liveBalance }: { tier: TierKey; c
             body={format('Deposit at least {amount} to buy this package.', { amount: formatUsd(serverMissing ?? missing) })}
           />
         ) : otherError ? (
-          <NoticeBox tone="danger" title="Something went wrong. Please try again." />
+          <NoticeBox
+            tone="danger"
+            title={
+              isApiError(buy.error) && buy.error.code === 'PACKAGE_NOT_FULL'
+                ? format('You already have an active {tier} package. Buy it again when its link is full.', { tier: TIER_NAMES[tier] })
+                : 'Something went wrong. Please try again.'
+            }
+          />
         ) : null}
       </ScrollView>
 

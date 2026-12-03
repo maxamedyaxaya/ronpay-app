@@ -24,6 +24,8 @@ export type ApiErrorCode =
   | 'PIN_LOCKED'
   | 'NO_WITHDRAW_NUMBER'
   | 'NO_FREE_SLOTS'
+  /** Owns a package of this tier that still has free slots (§4.4). */
+  | 'PACKAGE_NOT_FULL'
   | 'CODE_REQUIRED'
   // From the real API: suspended account, a repeat still running, a clash, the server or the connection.
   | 'FORBIDDEN'

@@ -55,6 +55,8 @@ export type Config = {
   catalog: CatalogItem[];
   depositAccounts: DepositAccounts;
   withdraw: WithdrawSettings;
+  /** True while no email service is connected: codes are shown in test-mode boxes instead. */
+  testMode?: boolean;
 };
 
 export type Profile = {

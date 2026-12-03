@@ -392,6 +392,9 @@ export function buyPackage(tier: TierKey, idempotencyKey: string, code: string):
     if (!buyer) throw new ApiError('UNAUTHENTICATED', 'Please log in again');
     const item = db.catalog.find((c) => c.tier === tier);
     if (!item) throw new ApiError('NOT_FOUND', 'Package not found');
+    // No buying a tier again while a package of it still has free slots (§4.4).
+    const open = db.packages.find((p) => p.tier === tier && p.buyers.length < db.settings.packageLinkSlots);
+    if (open) throw new ApiError('PACKAGE_NOT_FULL', 'You can buy this package again when all its slots are used', { used: open.buyers.length, slots: db.settings.packageLinkSlots });
     // Every check first, so a refused code or a low balance writes nothing.
     const link = findCodeLink(buyer, code, tier);
     const available = balance();

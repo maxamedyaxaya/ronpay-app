@@ -32,6 +32,9 @@ function PackagesBody({ config, mine }: { config: Config; mine: OwnedPackage[] }
 
   const chosen = catalog.find((p) => p.tier === selected) ?? catalog[0];
   const chosenPerSale = percentOf(chosen.price, percent);
+  // A tier can be bought again only when every package of it is full (CLAUDE.md §4.4).
+  const notFull = (tier: TierKey) => mine.find((m) => m.tier === tier && m.buyers.length < slots);
+  const open = notFull(chosen.tier);
 
   const info = [
     { label: 'Slots', value: format('{slots} each', { slots }) },
@@ -65,7 +68,7 @@ function PackagesBody({ config, mine }: { config: Config; mine: OwnedPackage[] }
                 name={TIER_NAMES[p.tier]}
                 price={formatUsd(p.price, { whole: true })}
                 subtitle={format('Earn {amount} per sale on your link', { amount: formatUsd(perSale) })}
-                activeLabel={owned.has(p.tier) ? 'Active' : undefined}
+                activeLabel={owned.has(p.tier) ? (notFull(p.tier) ? 'Active' : 'Full') : undefined}
                 selected={selected === p.tier}
                 details={[
                   { label: 'Per sale', value: formatUsd(perSale) },
@@ -90,11 +93,14 @@ function PackagesBody({ config, mine }: { config: Config; mine: OwnedPackage[] }
             {format('{name} · {slots} slots', { name: TIER_NAMES[chosen.tier], slots })}
           </Text>
           <Text className="font-sans-semibold text-[13px] text-ink">
-            {format('Earn up to {amount} from your link', { amount: formatUsd(chosenPerSale * BigInt(slots)) })}
+            {open
+              ? format('Buy again when your link is full · {used}/{slots} used', { used: open.buyers.length, slots })
+              : format('Earn up to {amount} from your link', { amount: formatUsd(chosenPerSale * BigInt(slots)) })}
           </Text>
         </View>
         <Button
-          label={format('Buy · {price}', { price: formatUsd(chosen.price, { whole: true }) })}
+          label={open ? 'Active' : format('Buy · {price}', { price: formatUsd(chosen.price, { whole: true }) })}
+          disabled={!!open}
           onPress={() => router.push({ pathname: '/checkout', params: { tier: chosen.tier } })}
         />
       </View>

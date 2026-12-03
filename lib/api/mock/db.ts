@@ -101,6 +101,8 @@ const settings: Settings = {
   // Starting value from the client's design ($1 → $0.90). Admin-editable later.
   packageLinkRewardPercent: 90,
   packageLinkSlots: 5,
+  // Placeholder until the owner picks one (admin-editable). Never the same as a member's code.
+  housePurchaseCode: 'RPAY23',
   inviteReward: 500n, // $0.05
   // Placeholders until the owner gives the real number and group link.
   supportWhatsApp: '252630000000',

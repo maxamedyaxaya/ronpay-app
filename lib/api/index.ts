@@ -1,14 +1,15 @@
-import * as mockAuth from './mock/auth';
-import * as mock from './mock/server';
+import * as mockAuthImpl from './mock/auth';
+import * as mockImpl from './mock/server';
+import * as real from './real';
 
 /**
  * The one place screens get data from (through the hooks in ./hooks).
- * EXPO_PUBLIC_USE_MOCKS=true → the pretend server in ./mock. The real HTTP client will be
- * added here when the backend exists; it must return the same shapes (./types).
+ * EXPO_PUBLIC_USE_MOCKS=true → the pretend server in ./mock (no backend needed).
+ * Otherwise the real RoomPay API at EXPO_PUBLIC_API_URL (./real, same shapes: ./types).
  */
-if (process.env.EXPO_PUBLIC_USE_MOCKS !== 'true') {
-  console.warn('EXPO_PUBLIC_USE_MOCKS is not "true", but there is no real API yet — using the mock API.');
-}
+export const usingRealApi = process.env.EXPO_PUBLIC_USE_MOCKS !== 'true';
+const mock = usingRealApi ? real : mockImpl;
+const mockAuth = usingRealApi ? real : mockAuthImpl;
 
 export const api = {
   getConfig: mock.getConfig,

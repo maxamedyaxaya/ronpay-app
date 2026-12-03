@@ -21,6 +21,7 @@ export const colors = {
   primary: c.primary,
   blue: c.blue,
   violet: c.violet,
+  purple: c.purple,
   success: c.success,
   gold: c.gold,
   danger: c.danger,

@@ -21,7 +21,7 @@ import type {
   WithdrawRequest,
   WithdrawResult,
 } from '../types';
-import { formatUsd, percentOf } from '@/lib/money';
+import { formatUsd, withdrawFee } from '@/lib/money';
 
 import { findCodeLink, payCodeLinkReward, payInviteRewardOnFirstPurchase } from './auth';
 import { ago, db, dayKey, session, weekdayIndex, type DepositRow, type LedgerEntry, type PackageRow, type WithdrawalRow } from './db';
@@ -350,16 +350,17 @@ export async function getTeam(): Promise<Team> {
 
 export async function getLeaderboard(period: LeaderPeriod): Promise<Leaderboard> {
   await delay();
-  // Sample only: week and all-time reuse the month list with other counts.
-  const scale = (n: number) => (period === 'week' ? Math.max(1, Math.round(n / 4)) : period === 'all' ? n * 5 : n);
+  // Sample only: today, week and all-time reuse the month list with other counts.
+  const scale = (n: number) =>
+    period === 'today' ? Math.max(1, Math.round(n / 20)) : period === 'week' ? Math.max(1, Math.round(n / 4)) : period === 'all' ? n * 5 : n;
   const reward = db.settings.inviteReward;
   const leaders = db.leaders.map((l) => {
     const invites = scale(l.invites);
     return { ...l, invites, earned: BigInt(invites) * reward };
   });
   const confirmed = db.team.filter((m) => m.tier).length;
-  const mine = period === 'week' ? 1 : confirmed;
-  const me = { week: { rank: 41, toTop: 2 }, month: { rank: 27, toTop: 3 }, all: { rank: 88, toTop: 51 } }[period];
+  const mine = period === 'today' ? 0 : period === 'week' ? 1 : confirmed;
+  const me = { today: { rank: 63, toTop: 1 }, week: { rank: 41, toTop: 2 }, month: { rank: 27, toTop: 3 }, all: { rank: 88, toTop: 51 } }[period];
   return { leaders, me: { ...me, invites: mine, earned: BigInt(mine) * reward } };
 }
 
@@ -382,17 +383,17 @@ export async function markAllNotificationsRead(): Promise<void> {
 // ---------- Money actions ----------
 
 /**
- * Buy a package from the wallet (CLAUDE.md §4.4). With `code` (another member's code), the
- * purchase works like buying through that member's package link (§4.5.2).
+ * Buy a package from the wallet (CLAUDE.md §4.4). A code is required: another member's code makes
+ * the purchase work like buying through their package link (§4.5.2); the admin's house code pays nobody.
  */
-export function buyPackage(tier: TierKey, idempotencyKey: string, code?: string): Promise<OwnedPackage> {
+export function buyPackage(tier: TierKey, idempotencyKey: string, code: string): Promise<OwnedPackage> {
   return once(idempotencyKey, () => {
     const buyer = session.current;
     if (!buyer) throw new ApiError('UNAUTHENTICATED', 'Please log in again');
     const item = db.catalog.find((c) => c.tier === tier);
     if (!item) throw new ApiError('NOT_FOUND', 'Package not found');
     // Every check first, so a refused code or a low balance writes nothing.
-    const link = code?.trim() ? findCodeLink(buyer, code, tier) : undefined;
+    const link = findCodeLink(buyer, code, tier);
     const available = balance();
     if (available < item.price) {
       throw new ApiError('INSUFFICIENT_BALANCE', 'Not enough balance', { missing: item.price - available });
@@ -403,7 +404,7 @@ export function buyPackage(tier: TierKey, idempotencyKey: string, code?: string)
     db.ledger.push({ id: db.nextId('l'), type: 'PACKAGE_PURCHASE', amount: -item.price, at: now, tier, refId: row.id });
     db.packages.push(row);
     notify({ kind: 'packageActive', values: {}, tier });
-    const linkOwnerId = link ? payCodeLinkReward(buyer, link, tier, item.price) : undefined;
+    const linkOwnerId = payCodeLinkReward(buyer, link, tier, item.price);
     // First package of an invited member pays the inviter $0.05, in this same step (CLAUDE.md §4.5.1).
     payInviteRewardOnFirstPurchase(buyer, tier, linkOwnerId);
     return toPackage(row);
@@ -457,7 +458,7 @@ export function requestWithdrawal(req: WithdrawRequest, idempotencyKey: string):
     const id = db.nextId('w');
     const method = db.profile.withdrawMethod;
     const last4 = db.profile.withdrawNumber.replace(/\D/g, '').slice(-4);
-    const fee = percentOf(req.amount, db.withdraw.feePercent);
+    const fee = withdrawFee(req.amount, db.withdraw.feePercent);
     const receive = req.amount - fee;
     db.withdrawals.push({ id, method, number: `••• ${last4}`, amount: req.amount, fee, status: 'PENDING', at: now });
     db.ledger.push({ id: db.nextId('l'), type: 'WITHDRAWAL', amount: -req.amount, at: now, refId: id });

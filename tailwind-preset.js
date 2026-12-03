@@ -24,6 +24,8 @@ module.exports = {
       primary: '#2563EB',
       blue: '#3B82F6',
       violet: '#8B5CF6',
+      /** The purple of the logo's ribbon; used for the aurora on the welcome screen. */
+      purple: '#9900FB',
       success: '#34D399',
       gold: '#F5C451',
       danger: '#FCA5A5',

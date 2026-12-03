@@ -72,10 +72,15 @@ export default function TeamScreen() {
   );
 }
 
-function TeamBody({ team, owned, config }: { team: Team; owned: OwnedPackage[]; config: Config }) {
+function TeamBody({ team, owned: allOwned, config }: { team: Team; owned: OwnedPackage[]; config: Config }) {
   const router = useRouter();
   const [filter, setFilter] = useState<Filter>('all');
   const total = config.settings.packageLinkSlots;
+  // Client request (Dec 2026): a full package link is hidden once the member has bought a newer
+  // package of the same tier, so only links that can still earn are shown.
+  const owned = allOwned.filter(
+    (p) => p.buyers.length < total || !allOwned.some((o) => o.tier === p.tier && o.id !== p.id && Date.parse(o.boughtAt) > Date.parse(p.boughtAt)),
+  );
   const rank = team.rank;
   const inviteCode = useMyInviteCode().data;
 

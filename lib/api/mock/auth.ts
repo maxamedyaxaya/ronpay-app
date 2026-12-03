@@ -53,7 +53,7 @@ function newInviteCode() {
   let code: string;
   do {
     code = Array.from({ length: INVITE_CODE_LENGTH }, () => INVITE_CODE_CHARS[Math.floor(Math.random() * INVITE_CODE_CHARS.length)]).join('');
-  } while (accounts.some((a) => a.inviteCode === code));
+  } while (accounts.some((a) => a.inviteCode === code || a.data.settings.housePurchaseCode === code));
   return code;
 }
 
@@ -272,13 +272,16 @@ export function payInviteRewardOnFirstPurchase(buyer: Db, tier: TierKey, linkOwn
 
 // ---------- Member code at checkout (works like a package link, CLAUDE.md §4.5.2) ----------
 
-type CodeLink = { owner: Account; pkg: PackageRow; slotsLeft: number };
+type CodeLink = { owner: Account; pkg: PackageRow; slotsLeft: number } | { house: true };
 
 /**
  * Finds the package link a code at checkout points to: the code owner's OLDEST package of the
- * same tier that still has free slots. Throws when the code can't be used, so nothing is written.
+ * same tier that still has free slots, or the admin's house code (no reward, no slot).
+ * A code is required for every purchase. Throws when the code can't be used, so nothing is written.
  */
 export function findCodeLink(buyer: Db, typed: string, tier: TierKey): CodeLink {
+  if (!cleanInviteCode(typed)) throw new ApiError('CODE_REQUIRED', 'Enter a member code');
+  if (cleanInviteCode(typed) === buyer.settings.housePurchaseCode) return { house: true };
   const owner = byInviteCode(typed);
   if (!owner) throw new ApiError('INVITE_NOT_FOUND', 'No member has this code');
   // A member can never use their own link or code (same account; the real API also checks the device).
@@ -299,8 +302,9 @@ export function findCodeLink(buyer: Db, typed: string, tier: TierKey): CodeLink 
 export async function getCodeOwner(code: string, tier: TierKey): Promise<CodeOwner> {
   await delay();
   const buyer = current().data;
-  const { owner, slotsLeft } = findCodeLink(buyer, code, tier);
-  return { name: owner.data.profile.name, initials: owner.data.profile.initials, slotsLeft };
+  const link = findCodeLink(buyer, code, tier);
+  if ('house' in link) return { name: 'RoomPay', initials: 'RP', slotsLeft: 0, house: true };
+  return { name: link.owner.data.profile.name, initials: link.owner.data.profile.initials, slotsLeft: link.slotsLeft };
 }
 
 /**
@@ -308,7 +312,8 @@ export async function getCodeOwner(code: string, tier: TierKey): Promise<CodeOwn
  * same step, after findCodeLink() checked everything (the real API locks the package-link row,
  * so two buyers can never take the same last slot). Returns the owner's account id.
  */
-export function payCodeLinkReward(buyer: Db, link: CodeLink, tier: TierKey, price: bigint): string {
+export function payCodeLinkReward(buyer: Db, link: CodeLink, tier: TierKey, price: bigint): string | undefined {
+  if ('house' in link) return undefined;
   const { owner, pkg } = link;
   const o = owner.data;
   const reward = percentOf(price, o.settings.packageLinkRewardPercent);

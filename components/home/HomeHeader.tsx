@@ -1,6 +1,7 @@
-import { Text, View } from 'react-native';
+import { Image, Text, View } from 'react-native';
 import { Bell } from 'lucide-react-native';
 
+import whatsappLogo from '@/assets/whatsapp.png';
 import { IconButton } from '@/components/ui';
 import { colors } from '@/lib/theme';
 
@@ -9,10 +10,11 @@ export type HomeHeaderProps = {
   name: string;
   unread: boolean;
   onNotifications?: () => void;
+  /** Opens a WhatsApp chat with the admin (support number from settings). */
+  onContact?: () => void;
 };
 
-export function HomeHeader({ initials, name, unread, onNotifications }: HomeHeaderProps) {
-
+export function HomeHeader({ initials, name, unread, onNotifications, onContact }: HomeHeaderProps) {
   return (
     <View className="flex-row items-center gap-3">
       <View className="h-[46px] w-[46px] items-center justify-center rounded-2xl bg-border" accessibilityElementsHidden>
@@ -24,6 +26,12 @@ export function HomeHeader({ initials, name, unread, onNotifications }: HomeHead
           {name}
         </Text>
       </View>
+      {onContact ? (
+        <IconButton accessibilityLabel="Contact admin on WhatsApp" onPress={onContact}>
+          {/* Official WhatsApp logo asset (CLAUDE.md §7: never redraw it). */}
+          <Image source={whatsappLogo} className="h-6 w-6" resizeMode="contain" accessibilityIgnoresInvertColors />
+        </IconButton>
+      ) : null}
       <IconButton
         accessibilityLabel={unread ? 'Notifications, you have unread messages' : 'Notifications'}
         onPress={onNotifications}

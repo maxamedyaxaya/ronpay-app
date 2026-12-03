@@ -23,8 +23,9 @@ export type FormatOptions = {
 };
 
 /**
- * 123000n → "$12.30", 143n → "$0.0143", 100000n (whole) → "$10".
- * Uses 2 decimals when the amount is whole cents, otherwise all 4.
+ * 123000n → "$12.30", 123715n → "$12.37", 143n → "$0.01", 100000n (whole) → "$10".
+ * Always 2 decimals (client request, Dec 2026). Amounts are still kept to $0.0001; the extra
+ * digits are cut off for display (never rounded up), so a balance is never shown higher than it is.
  */
 export function formatUsd(units: bigint, { sign = false, whole = false }: FormatOptions = {}): string {
   const negative = units < 0n;
@@ -34,8 +35,7 @@ export function formatUsd(units: bigint, { sign = false, whole = false }: Format
 
   let body: string;
   if (whole && frac === 0n) body = groupThousands(dollars);
-  else if (frac % 100n === 0n) body = `${groupThousands(dollars)}.${(frac / 100n).toString().padStart(2, '0')}`;
-  else body = `${groupThousands(dollars)}.${frac.toString().padStart(4, '0')}`;
+  else body = `${groupThousands(dollars)}.${(frac / 100n).toString().padStart(2, '0')}`;
 
   const prefix = negative ? '-' : sign && units > 0n ? '+' : '';
   return `${prefix}$${body}`;
@@ -43,7 +43,7 @@ export function formatUsd(units: bigint, { sign = false, whole = false }: Format
 
 /**
  * What the member typed → units. "25" → 250000n, "0.5" → 5000n, "$1,000.25" → 10002500n.
- * Returns null for anything that isn't a positive amount with at most 4 decimals.
+ * Returns null for anything that isn't a positive amount with at most 2 decimals (cents).
  * Text-only: never goes through a JS float.
  */
 export function parseUsd(text: string): bigint | null {
@@ -67,6 +67,19 @@ export function percentOf(units: bigint, percent: number): bigint {
   const hundredths = Math.round(percent * 100);
   if (percent < 0 || Math.abs(hundredths - percent * 100) > 1e-6) throw new Error('percent must be ≥ 0 with at most 2 decimals');
   return (units * BigInt(hundredths)) / 10000n;
+}
+
+/** Cuts an amount down to whole cents: 123715n ($12.3715) → 123700n ($12.37). */
+export function floorToCents(units: bigint): bigint {
+  return units - (units % 100n);
+}
+
+/**
+ * Withdrawal commission (CLAUDE.md §4.7): the percent of the amount, rounded down to whole cents
+ * so the member always sees exact 2-decimal numbers (amount − commission = you receive).
+ */
+export function withdrawFee(amount: bigint, percent: number): bigint {
+  return floorToCents(percentOf(amount, percent));
 }
 
 /** A percent for display: 5 → "5%", 2.5 → "2.5%". */

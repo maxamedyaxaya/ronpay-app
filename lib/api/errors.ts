@@ -23,7 +23,14 @@ export type ApiErrorCode =
   | 'PIN_NOT_SET'
   | 'PIN_LOCKED'
   | 'NO_WITHDRAW_NUMBER'
-  | 'NO_FREE_SLOTS';
+  | 'NO_FREE_SLOTS'
+  | 'CODE_REQUIRED'
+  // From the real API: suspended account, a repeat still running, a clash, the server or the connection.
+  | 'FORBIDDEN'
+  | 'IDEMPOTENCY_IN_PROGRESS'
+  | 'CONFLICT'
+  | 'SERVER_ERROR'
+  | 'NETWORK';
 
 export class ApiError extends Error {
   constructor(

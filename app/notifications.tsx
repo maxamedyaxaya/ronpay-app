@@ -1,6 +1,6 @@
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { ArrowDownLeft, ArrowUpRight, Clock, Gift, Hash, Hexagon, KeyRound, Link2, ShieldAlert, Smartphone, TriangleAlert, UserPlus, type LucideIcon } from 'lucide-react-native';
+import { ArrowDownLeft, ArrowUpRight, Clock, Gift, Hash, Hexagon, KeyRound, Link2, Megaphone, ShieldAlert, Smartphone, TriangleAlert, Undo2, UserPlus, XCircle, type LucideIcon } from 'lucide-react-native';
 
 import { BackHeader, QueryState, type ActivityTone } from '@/components/ui';
 import type { AppNotification, NotificationKind } from '@/lib/api';
@@ -74,6 +74,21 @@ const look: Record<NotificationKind, { icon: LucideIcon; tone: ActivityTone; tit
     title: 'Transaction PIN changed',
     body: 'Your PIN was changed. If this wasn’t you, contact support right away.',
   },
+  depositRejected: {
+    icon: XCircle, tone: 'danger',
+    title: 'Deposit not approved',
+    body: 'Your {amount} deposit by {method} was not approved: {reason}',
+  },
+  withdrawalRejected: {
+    icon: Undo2, tone: 'gold',
+    title: 'Withdrawal rejected',
+    body: 'Your {amount} withdrawal was rejected and the full amount is back in your wallet: {reason}',
+  },
+  announcement: {
+    icon: Megaphone, tone: 'blue',
+    title: '{title}',
+    body: '{body}',
+  },
 };
 
 const toneBox: Record<ActivityTone, { box: string; color: string }> = {
@@ -98,7 +113,7 @@ export default function NotificationsScreen() {
       amount: item.amount !== undefined ? formatUsd(item.amount) : '',
       tier: item.tier ? TIER_NAMES[item.tier] : '',
     };
-    return { title: look[item.kind].title, body: format(look[item.kind].body, values) };
+    return { title: format(look[item.kind].title, values), body: format(look[item.kind].body, values) };
   }
 
   const markRead = (item: AppNotification) => {

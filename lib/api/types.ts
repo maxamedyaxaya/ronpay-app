@@ -11,6 +11,12 @@ export type Settings = {
   packageLinkRewardPercent: number;
   /** `package_link_slots`. */
   packageLinkSlots: number;
+  /**
+   * `house_purchase_code`: the admin's code that is always accepted at checkout, for a buyer who
+   * has no member code with free slots (e.g. the first buyers of a tier). Pays no link reward.
+   */
+  /** Sample data only. The real API never sends the RoomPay code: members get it from the admin. */
+  housePurchaseCode?: string;
   /** `invite_reward_amount`. */
   inviteReward: bigint;
   /** WhatsApp number for member support, international format without + (admin-editable). */
@@ -86,7 +92,8 @@ export type OwnedPackage = {
   buyers: { name: string; initials: string; at: string }[];
 };
 
-export type TxKind = 'invite' | 'link' | 'daily' | 'purchase' | 'deposit' | 'withdrawal';
+/** `adjustment`: a correction by the admin (with their reason in `name`). */
+export type TxKind = 'invite' | 'link' | 'daily' | 'purchase' | 'deposit' | 'withdrawal' | 'adjustment';
 export type TxStatus = 'credited' | 'pending' | 'paid' | 'approved' | 'rejected';
 
 /** One line in the wallet history. */
@@ -163,7 +170,7 @@ export type Home = {
   activity: Tx[];
 };
 
-export type LeaderPeriod = 'week' | 'month' | 'all';
+export type LeaderPeriod = 'today' | 'week' | 'month' | 'all';
 export type Leader = { rank: number; name: string; initials: string; tier: TierKey; invites: number; earned: bigint };
 export type Leaderboard = { leaders: Leader[]; me: { rank: number; invites: number; earned: bigint; toTop: number } };
 
@@ -179,7 +186,11 @@ export type NotificationKind =
   | 'newLogin'
   | 'packageActive'
   | 'withdrawNumberChanged'
-  | 'pinChanged';
+  | 'pinChanged'
+  | 'depositRejected'
+  | 'withdrawalRejected'
+  /** A message from RoomPay; `values.title` and `values.body` hold its text. */
+  | 'announcement';
 
 export type AppNotification = {
   id: string;
@@ -208,7 +219,8 @@ export type WithdrawRequest = { amount: bigint; pin: string };
 export type WithdrawResult = { id: string; fee: bigint; receive: bigint };
 
 /** Who owns a code typed at checkout, and how many slots their package link of that tier has left. */
-export type CodeOwner = { name: string; initials: string; slotsLeft: number };
+/** Who a code at checkout belongs to. `house` = the admin's RoomPay code (no reward, no slot). */
+export type CodeOwner = { name: string; initials: string; slotsLeft: number; house?: boolean };
 
 export type SignUpRequest = { name: string; email: string; password: string; inviteCode?: string };
 

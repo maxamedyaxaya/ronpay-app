@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router';
-import { ArrowUpRight, Gift, Hexagon, Link2, Plus, UserPlus, type LucideIcon } from 'lucide-react-native';
+import { ArrowUpRight, Gift, Hexagon, Link2, Plus, SlidersHorizontal, UserPlus, type LucideIcon } from 'lucide-react-native';
 
 import { ActivityRow, type ActivityRowProps, type ActivityTone } from '@/components/ui';
 import type { Tx, TxKind, TxStatus } from '@/lib/api';
@@ -15,6 +15,7 @@ export const txLook: Record<TxKind, { icon: LucideIcon; tone: ActivityTone }> = 
   purchase: { icon: Hexagon, tone: 'violet' },
   deposit: { icon: Plus, tone: 'success' },
   withdrawal: { icon: ArrowUpRight, tone: 'violet' },
+  adjustment: { icon: SlidersHorizontal, tone: 'blue' },
 };
 
 export const txStatusTone: Record<TxStatus, NonNullable<ActivityRowProps['statusTone']>> = {
@@ -51,6 +52,8 @@ export function useTxText() {
             ? format('{number} · Ref {ref} · {when}', { number: t.number ?? '', ref: t.ref, when })
             : format('{number} · {when}', { number: t.number ?? '', when }),
         };
+      case 'adjustment':
+        return { title: 'Balance adjustment', subtitle: t.name ? format('{reason} · {when}', { reason: t.name, when }) : when };
     }
   };
 }

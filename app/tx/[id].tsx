@@ -35,6 +35,7 @@ const kindName: Record<Tx['kind'], string> = {
   link: 'Package link reward',
   daily: 'Daily reward',
   purchase: 'Package purchase',
+  adjustment: 'Balance adjustment',
 };
 
 const statusLook: Record<TxStatus, { label: string; icon: LucideIcon; ring: string; text: string; color: string }> = {
@@ -89,7 +90,7 @@ function Receipt({ tx: t, fresh }: { tx: Tx; fresh: boolean }) {
   ];
   if (t.method) lines.push({ label: 'Method', value: t.method });
   if (t.tier) lines.push({ label: 'Package', value: TIER_NAMES[t.tier] });
-  if (t.name) lines.push({ label: t.kind === 'link' ? 'Bought by' : 'Friend', value: t.name });
+  if (t.name) lines.push({ label: t.kind === 'link' ? 'Bought by' : t.kind === 'adjustment' ? 'Reason' : 'Friend', value: t.name });
   if (t.day) lines.push({ label: 'Day', value: `${t.day} of 7` });
   if (isWithdrawal && t.fee !== undefined && t.receive !== undefined) {
     lines.push({ label: 'Amount', value: formatUsd(amount) });

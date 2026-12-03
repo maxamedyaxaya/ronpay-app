@@ -9,7 +9,7 @@ import { isApiError, type Config, type Profile } from '@/lib/api';
 import { both, useConfig, useIdempotencyKey, useProfile, useRequestWithdrawal, useWallet } from '@/lib/api/hooks';
 import { cn } from '@/lib/cn';
 import { timeOf } from '@/lib/dates';
-import { formatPercent, formatUsd, parseUsd, percentOf, usd } from '@/lib/money';
+import { floorToCents, formatPercent, formatUsd, parseUsd, usd, withdrawFee } from '@/lib/money';
 import { colors } from '@/lib/theme';
 import { format } from '@/lib/format';
 
@@ -45,10 +45,11 @@ function WithdrawBody({ available, config, profile }: { available: bigint; confi
   const [pinError, setPinError] = useState<string | undefined>();
 
   const amount = parseUsd(text);
-  // Same rounding as the API (down to $0.0001); the API's numbers are the ones that count.
-  const fee = amount ? percentOf(amount, feePercent) : null;
+  // Same rounding as the API (down to whole cents); the API's numbers are the ones that count.
+  const fee = amount ? withdrawFee(amount, feePercent) : null;
   const receive = amount && fee !== null ? amount - fee : null;
-  const max = available < dailyLimit ? available : dailyLimit;
+  // Amounts are typed in cents, so Max is cut down to whole cents too.
+  const max = floorToCents(available < dailyLimit ? available : dailyLimit);
 
   // Quick picks: the minimum, two whole dollars above it (if affordable), and Max.
   const picks = [minimum, minimum + usd(1), minimum + usd(2)].filter((p) => p <= max);
@@ -167,7 +168,7 @@ function WithdrawBody({ available, config, profile }: { available: bigint; confi
                 ref={input}
                 value={text}
                 onChangeText={(t) => {
-                  setText(t.replace(/[^d.]/g, ''));
+                  setText(t.replace(/[^0-9.]/g, ''));
                   setError(undefined);
                 }}
                 onFocus={() => setFocused(true)}

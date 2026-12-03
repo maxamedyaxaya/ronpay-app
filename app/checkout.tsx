@@ -18,10 +18,11 @@ import { cleanInviteCode, INVITE_CODE_PATTERN } from '@/lib/invite';
 /** Message for a code that can't be used at checkout (undefined = not a code error). */
 function codeErrorText(e: unknown, tier: TierKey): string | undefined {
   if (!isApiError(e)) return undefined;
-  if (e.code === 'INVITE_NOT_FOUND') return 'No member has this code. Check it, or clear it to buy without a code.';
+  if (e.code === 'CODE_REQUIRED') return 'Enter a member code to buy a package.';
+  if (e.code === 'INVITE_NOT_FOUND') return 'No member has this code. Check it and try again.';
   if (e.code === 'SELF_INVITE') return 'This is your own code. You can’t use it on your own purchase.';
   if (e.code === 'NO_FREE_SLOTS')
-    return format('{name} has no {tier} package with free slots. Clear the code to buy without it.', { name: String(e.details.name ?? 'This member'), tier: TIER_NAMES[tier] });
+    return format('{name} has no {tier} package with free slots. Ask another member for their code.', { name: String(e.details.name ?? 'This member'), tier: TIER_NAMES[tier] });
   return undefined;
 }
 
@@ -64,7 +65,8 @@ function CheckoutBody({ tier, config, balance: liveBalance }: { tier: TierKey; c
   const key = useIdempotencyKey();
   const paid = buy.isSuccess;
 
-  // Optional code of another member: the purchase then works like their package link (CLAUDE.md §4.5.2).
+  // Required code of another member: the purchase then works like their package link (CLAUDE.md §4.5.2).
+  // The admin's house code is also accepted; it pays no reward.
   const [code, setCode] = useState('');
   const codeComplete = INVITE_CODE_PATTERN.test(code);
   const owner = useQuery({
@@ -75,8 +77,8 @@ function CheckoutBody({ tier, config, balance: liveBalance }: { tier: TierKey; c
     staleTime: 0,
   });
   const codeError = code && !codeComplete ? undefined : codeComplete ? codeErrorText(owner.error, tier) ?? codeErrorText(buy.error, tier) : undefined;
-  // A typed code must be checked and usable before paying; an empty code is fine.
-  const codeBlocks = code.length > 0 && !(codeComplete && owner.data);
+  // A code is required, and it must be checked and usable before paying.
+  const codeBlocks = !(codeComplete && owner.data);
   const linkReward = formatUsd(percentOf(pkg.price, percent));
 
   // After paying, keep showing the balance from the moment of payment so the lines still add up.
@@ -135,7 +137,7 @@ function CheckoutBody({ tier, config, balance: liveBalance }: { tier: TierKey; c
         {!paid ? (
           <View className="gap-3">
             <Input
-              label="Member code (optional)"
+              label="Member code"
               icon={Gift}
               mono
               value={code}
@@ -147,10 +149,25 @@ function CheckoutBody({ tier, config, balance: liveBalance }: { tier: TierKey; c
               autoCapitalize="characters"
               autoCorrect={false}
               maxLength={6}
-              hint={code ? (codeComplete ? undefined : 'Codes have 6 letters and numbers') : 'Buying for a friend’s team? Enter their code.'}
+              hint={code ? (codeComplete ? undefined : 'Codes have 6 letters and numbers') : 'Required. Ask the member who invited you for their code.'}
               error={codeError}
             />
-            {owner.data && codeComplete && !codeError ? (
+            {owner.data?.house && codeComplete && !codeError ? (
+              <View
+                className="flex-row items-center gap-3 rounded-2xl border border-success/30 bg-success/10 p-3.5"
+                accessible
+                accessibilityLabel="RoomPay code. No member earns from this purchase."
+              >
+                <View className="h-10 w-10 items-center justify-center rounded-xl bg-border">
+                  <Text className="font-sans-bold text-[13px] text-ink">RP</Text>
+                </View>
+                <View className="flex-1">
+                  <Text className="font-sans-bold text-sm text-ink">RoomPay code</Text>
+                  <Text className="font-sans text-xs text-muted">No member earns from this purchase</Text>
+                </View>
+                <Check size={18} color={colors.success} />
+              </View>
+            ) : owner.data && codeComplete && !codeError ? (
               <View
                 className="flex-row items-center gap-3 rounded-2xl border border-success/30 bg-success/10 p-3.5"
                 accessible
@@ -206,7 +223,7 @@ function CheckoutBody({ tier, config, balance: liveBalance }: { tier: TierKey; c
             onPress={() => {
               if (codeBlocks) return;
               setPaidFrom(liveBalance);
-              buy.mutate({ tier, key: key.get(), code: code || undefined }, { onSuccess: key.renew, onError: key.renew });
+              buy.mutate({ tier, key: key.get(), code }, { onSuccess: key.renew, onError: key.renew });
             }}
           />
         ) : (

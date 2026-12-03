@@ -1,4 +1,4 @@
-import { ScrollView, View } from 'react-native';
+import { Linking, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { DollarSign, Hexagon, UserCheck, UserPlus } from 'lucide-react-native';
@@ -47,6 +47,7 @@ function HomeBody({ d, config }: { d: Home; config: Config }) {
         name={d.member.fullName}
         unread={d.unreadNotifications}
         onNotifications={() => router.push('/notifications')}
+        onContact={() => void Linking.openURL(`https://wa.me/${settings.supportWhatsApp}`)}
       />
 
       <EmailBanner />

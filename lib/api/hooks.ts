@@ -61,7 +61,7 @@ function useRefreshAll() {
 export function useBuyPackage() {
   const refresh = useRefreshAll();
   return useMutation({
-    mutationFn: ({ tier, key, code }: { tier: TierKey; key: string; code?: string }) => api.buyPackage(tier, key, code),
+    mutationFn: ({ tier, key, code }: { tier: TierKey; key: string; code: string }) => api.buyPackage(tier, key, code),
     onSuccess: refresh,
   });
 }

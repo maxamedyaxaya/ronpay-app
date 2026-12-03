@@ -83,8 +83,9 @@ export default function LeaderboardScreen() {
           value={period}
           onChange={setPeriod}
           options={[
-            { key: 'week', label: 'This week' },
-            { key: 'month', label: 'This month' },
+            { key: 'today', label: 'Today' },
+            { key: 'week', label: 'Week' },
+            { key: 'month', label: 'Month' },
             { key: 'all', label: 'All time' },
           ]}
         />

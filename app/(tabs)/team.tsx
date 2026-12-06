@@ -5,8 +5,8 @@ import { useRouter } from 'expo-router';
 import { ChevronRight, DollarSign, Hexagon, Share2, Trophy, UserCheck, UserPlus } from 'lucide-react-native';
 
 import { Button, CopyRow, HexBadge, IconButton, Pill, QueryState, ScreenHeader, Segmented, SlotBar, StatBox } from '@/components/ui';
-import type { Config, OwnedPackage, Team, TeamMember } from '@/lib/api';
-import { both, useConfig, useMyInviteCode, usePackages, useTeam } from '@/lib/api/hooks';
+import type { OwnedPackage, Team, TeamMember } from '@/lib/api';
+import { both, useMyInviteCode, usePackages, useTeam } from '@/lib/api/hooks';
 import { shareInvite } from '@/lib/invite';
 import { shortDate } from '@/lib/dates';
 import { cn } from '@/lib/cn';
@@ -62,31 +62,31 @@ function MemberRow({ m }: { m: TeamMember }) {
 export default function TeamScreen() {
   const team = useTeam();
   const packages = usePackages();
-  const config = useConfig();
+
   return (
     <SafeAreaView className="flex-1 bg-bg" edges={['top']}>
-      <QueryState query={both(both(team, packages), config)}>
-        {([[t, p], c]) => <TeamBody team={t} owned={p} config={c} />}
+      <QueryState query={both(team, packages)}>
+        {([t, p]) => <TeamBody team={t} owned={p} />}
       </QueryState>
     </SafeAreaView>
   );
 }
 
-function TeamBody({ team, owned: allOwned, config }: { team: Team; owned: OwnedPackage[]; config: Config }) {
+function TeamBody({ team, owned: allOwned }: { team: Team; owned: OwnedPackage[] }) {
   const router = useRouter();
   const [filter, setFilter] = useState<Filter>('all');
-  const total = config.settings.packageLinkSlots;
   // Client request (Dec 2026): a full package link is hidden once the member has bought a newer
   // package of the same tier, so only links that can still earn are shown.
   const owned = allOwned.filter(
-    (p) => p.buyers.length < total || !allOwned.some((o) => o.tier === p.tier && o.id !== p.id && Date.parse(o.boughtAt) > Date.parse(p.boughtAt)),
+    (p) => p.buyers.length < p.slots || !allOwned.some((o) => o.tier === p.tier && o.id !== p.id && Date.parse(o.boughtAt) > Date.parse(p.boughtAt)),
   );
   const rank = team.rank;
   const inviteCode = useMyInviteCode().data;
 
   const boughtCount = team.members.filter((m) => m.tier).length;
   const earned = team.members.reduce((sum, m) => sum + m.reward, 0n);
-  const slotsLeft = owned.reduce((sum, p) => sum + Math.max(0, total - p.buyers.length), 0);
+  const slotsLeft = owned.reduce((sum, p) => sum + Math.max(0, p.slots - p.buyers.length), 0);
+  const slotsTotal = owned.reduce((sum, p) => sum + p.slots, 0);
   const members = team.members.filter((m) => (filter === 'all' ? true : filter === 'bought' ? m.tier : !m.tier));
 
   const share = (tier: TierKey, url: string) =>
@@ -104,7 +104,7 @@ function TeamBody({ team, owned: allOwned, config }: { team: Team; owned: OwnedP
           <StatBox label="Total sign-ups" value={String(team.members.length)} icon={UserPlus} tone="gold" />
           <StatBox
             label="Slots left"
-            value={format('{left} of {total}', { left: slotsLeft, total: total * owned.length })}
+            value={format('{left} of {total}', { left: slotsLeft, total: slotsTotal })}
             icon={Hexagon}
             tone="blue"
           />
@@ -118,28 +118,32 @@ function TeamBody({ team, owned: allOwned, config }: { team: Team; owned: OwnedP
           </View>
         ) : null}
 
-        <Pressable
-          onPress={() => router.push('/leaderboard')}
-          accessibilityRole="button"
-          className="min-h-touch flex-row items-center gap-3 rounded-2xl border border-gold/30 bg-gold/10 px-4 py-3 active:opacity-80"
-        >
-          <View className="h-10 w-10 items-center justify-center rounded-xl bg-gold/20">
-            <Trophy size={18} color={colors.gold} />
-          </View>
-          <View className="flex-1">
-            <Text className="font-sans-bold text-[15px] text-ink">{format('You’re #{rank} this month', { rank: rank.rank })}</Text>
-            <Text className="font-sans text-xs text-muted">
-              {format('{count} more invites to reach the top {top}', { count: rank.toTop, top: rank.top })}
-            </Text>
-          </View>
-          <ChevronRight size={18} color={colors.muted} />
-        </Pressable>
+        {/* Hidden while the admin has the leaderboard switched off (rank is null). */}
+        {rank ? (
+          <Pressable
+            onPress={() => router.push('/leaderboard')}
+            accessibilityRole="button"
+            className="min-h-touch flex-row items-center gap-3 rounded-2xl border border-gold/30 bg-gold/10 px-4 py-3 active:opacity-80"
+          >
+            <View className="h-10 w-10 items-center justify-center rounded-xl bg-gold/20">
+              <Trophy size={18} color={colors.gold} />
+            </View>
+            <View className="flex-1">
+              <Text className="font-sans-bold text-[15px] text-ink">{format('You’re #{rank} this month', { rank: rank.rank })}</Text>
+              <Text className="font-sans text-xs text-muted">
+                {format('{count} more invites to reach the top {top}', { count: rank.toTop, top: rank.top })}
+              </Text>
+            </View>
+            <ChevronRight size={18} color={colors.muted} />
+          </Pressable>
+        ) : null}
 
         <Text className="mt-2 font-sans-bold text-[17px] text-ink" accessibilityRole="header">
           My package links
         </Text>
         {owned.map((p) => {
           const used = p.buyers.length;
+          const total = p.slots;
           const full = used >= total;
           return (
             <Pressable

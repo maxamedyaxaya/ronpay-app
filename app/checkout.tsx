@@ -60,7 +60,8 @@ export default function CheckoutScreen() {
 function CheckoutBody({ tier, config, balance: liveBalance }: { tier: TierKey; config: Config; balance: bigint }) {
   const router = useRouter();
   const pkg = config.catalog.find((p) => p.tier === tier) ?? config.catalog[0];
-  const { packageLinkRewardPercent: percent, packageLinkSlots: slots } = config.settings;
+  // The new link gets this tier's current reward % and slots (§4.5.2).
+  const { rewardPercent: percent, slots } = pkg;
   const buy = useBuyPackage();
   const key = useIdempotencyKey();
   const paid = buy.isSuccess;

@@ -17,12 +17,12 @@ export type OwnedPackage = {
   /** Package-link slots used and total (CLAUDE.md §4.5.2). */
   slotsUsed: number;
   slotsTotal: number;
+  /** This link's own reward % (§4.5.2). */
+  rewardPercent: number;
 };
 
 export type PackageSliderProps = {
   packages: OwnedPackage[];
-  /** Admin setting `package_link_reward_percent` (whole number). */
-  rewardPercent: number;
   onBuyAnother?: () => void;
   /** Opens the package details screen. */
   onOpen?: (id: string) => void;
@@ -32,7 +32,7 @@ const GAP = 12;
 const SIDE = 16;
 
 /** Swipe between owned packages; the last card buys another one. */
-export function PackageSlider({ packages, rewardPercent, onBuyAnother, onOpen }: PackageSliderProps) {
+export function PackageSlider({ packages, onBuyAnother, onOpen }: PackageSliderProps) {
   const { width: screen } = useWindowDimensions();
   const cardWidth = Math.round((screen - SIDE * 2) * 0.82);
   const cardHeight = ownedCardHeight(cardWidth);
@@ -52,7 +52,7 @@ export function PackageSlider({ packages, rewardPercent, onBuyAnother, onOpen }:
         className="-mx-4"
       >
         {packages.map((p) => {
-          const perReferral = percentOf(p.price, rewardPercent);
+          const perReferral = percentOf(p.price, p.rewardPercent);
           return (
             <PackageCard
               key={p.id}

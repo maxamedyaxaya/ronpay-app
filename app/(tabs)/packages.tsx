@@ -25,15 +25,16 @@ export default function PackagesScreen() {
 
 function PackagesBody({ config, mine }: { config: Config; mine: OwnedPackage[] }) {
   const router = useRouter();
-  const { packageLinkRewardPercent: percent, packageLinkSlots: slots } = config.settings;
   const catalog = config.catalog;
   const [selected, setSelected] = useState<TierKey>('platinum');
   const owned = new Set(mine.map((p) => p.tier));
 
   const chosen = catalog.find((p) => p.tier === selected) ?? catalog[0];
+  // Each tier has its own link reward % and slots (§4.5.2).
+  const { rewardPercent: percent, slots } = chosen;
   const chosenPerSale = percentOf(chosen.price, percent);
   // A tier can be bought again only when every package of it is full (CLAUDE.md §4.4).
-  const notFull = (tier: TierKey) => mine.find((m) => m.tier === tier && m.buyers.length < slots);
+  const notFull = (tier: TierKey) => mine.find((m) => m.tier === tier && m.buyers.length < m.slots);
   const open = notFull(chosen.tier);
 
   const info = [
@@ -45,7 +46,7 @@ function PackagesBody({ config, mine }: { config: Config; mine: OwnedPackage[] }
   return (
     <>
       <ScrollView contentContainerClassName="gap-4 px-4 pb-6 pt-3" showsVerticalScrollIndicator={false}>
-        <ScreenHeader title="Packages" subtitle={format('Every package gives you its own link with {slots} slots.', { slots })} />
+        <ScreenHeader title="Packages" subtitle="Every package gives you its own link to share and earn." />
 
         <View className="flex-row gap-2.5">
           {info.map((i) => (
@@ -60,7 +61,7 @@ function PackagesBody({ config, mine }: { config: Config; mine: OwnedPackage[] }
 
         <View className="gap-2.5">
           {catalog.map((p) => {
-            const perSale = percentOf(p.price, percent);
+            const perSale = percentOf(p.price, p.rewardPercent);
             return (
               <PackageCard
                 key={p.tier}
@@ -72,9 +73,9 @@ function PackagesBody({ config, mine }: { config: Config; mine: OwnedPackage[] }
                 selected={selected === p.tier}
                 details={[
                   { label: 'Per sale', value: formatUsd(perSale) },
-                  { label: 'Up to', value: formatUsd(perSale * BigInt(slots)) },
+                  { label: 'Up to', value: formatUsd(perSale * BigInt(p.slots)) },
                 ]}
-                slotsPreview={{ count: slots, label: format('Your link gets {slots} slots', { slots }) }}
+                slotsPreview={{ count: p.slots, label: format('Your link gets {slots} slots', { slots: p.slots }) }}
                 onPress={() => {
                   if (selected === p.tier) return;
                   LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);

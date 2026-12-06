@@ -34,7 +34,7 @@ function faq(c: Config): { q: string; a: string }[] {
     },
     {
       q: 'What is a package link?',
-      a: `Every package you buy has its own link with ${s.packageLinkSlots} slots. When someone buys the same package through it, you earn ${s.packageLinkRewardPercent}% of its price. When all slots are used, the link stops working.`,
+      a: `Every package you buy has its own link with a set number of slots (shown on each package). When someone buys the same package through it, you earn a share of its price. When all slots are used, the link stops working.`,
     },
     {
       q: 'How does the daily reward work?',

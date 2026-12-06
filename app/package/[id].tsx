@@ -18,8 +18,8 @@ import {
   PackageCard,
   QueryState,
 } from "@/components/ui";
-import { isApiError, type Config, type OwnedPackage } from '@/lib/api';
-import { both, useConfig, usePackage } from '@/lib/api/hooks';
+import { isApiError, type OwnedPackage } from '@/lib/api';
+import { usePackage } from '@/lib/api/hooks';
 import { shortDate } from '@/lib/dates';
 import { cn } from '@/lib/cn';
 import { formatUsd, percentOf } from '@/lib/money';
@@ -43,7 +43,7 @@ function SectionTitle({ children }: { children: string }) {
 export default function PackageDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const pkg = usePackage(id);
-  const config = useConfig();
+
 
   if (isApiError(pkg.error) && pkg.error.code === "NOT_FOUND") {
     return (
@@ -58,18 +58,18 @@ export default function PackageDetailScreen() {
 
   return (
     <SafeAreaView className="flex-1 bg-bg" edges={["top", "bottom"]}>
-      <QueryState query={both(pkg, config)}>
-        {([p, c]) => <PackageBody p={p} config={c} />}
+      <QueryState query={pkg}>
+        {(p) => <PackageBody p={p} />}
       </QueryState>
     </SafeAreaView>
   );
 }
 
-function PackageBody({ p, config }: { p: OwnedPackage; config: Config }) {
+function PackageBody({ p }: { p: OwnedPackage }) {
   const router = useRouter();
   const { width: screen } = useWindowDimensions();
-  const { packageLinkRewardPercent: percent, packageLinkSlots: total } =
-    config.settings;
+  // This link keeps the % and slots it was bought with (§4.5.2).
+  const { rewardPercent: percent, slots: total } = p;
   const tier = TIER_NAMES[p.tier];
   const used = Math.min(p.buyers.length, total);
   const full = used >= total;

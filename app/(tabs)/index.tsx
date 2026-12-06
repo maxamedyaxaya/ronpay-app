@@ -39,6 +39,7 @@ function HomeBody({ d, config }: { d: Home; config: Config }) {
 
   const onClaim = () =>
     claim.mutate({ key: claimKey.get() }, { onSuccess: claimKey.renew });
+  const onClaimDay = (day: number) => claim.mutate({ key: claimKey.get(), day }, { onSuccess: claimKey.renew });
 
   return (
     <ScrollView contentContainerClassName="gap-4 px-4 pb-8 pt-3" showsVerticalScrollIndicator={false}>
@@ -73,6 +74,8 @@ function HomeBody({ d, config }: { d: Home; config: Config }) {
         <StatBox label="Total invited" value={String(d.stats.invited)} icon={UserPlus} tone="gold" />
       </View>
 
+      {/* Hidden while the admin has the daily reward switched off. */}
+      {d.daily.enabled ? (
       <DailyRewardCard
         weeklyTotal={formatUsd(d.daily.weeklyTotal)}
         dailyAmount={formatUsd(d.daily.dailyAmount)}
@@ -80,9 +83,13 @@ function HomeBody({ d, config }: { d: Home; config: Config }) {
         claimedToday={d.daily.claimedToday}
         claimedDays={d.daily.claimedDays}
         canClaim={d.daily.canClaim}
+        missedClaimable={d.daily.missedClaimable}
+        dayAmounts={d.daily.dayAmounts.map((a) => formatUsd(a))}
         claiming={claim.isPending}
         onClaim={onClaim}
+        onClaimDay={onClaimDay}
       />
+      ) : null}
       {claim.isError ? (
         <NoticeBox
           tone="danger"
@@ -103,9 +110,9 @@ function HomeBody({ d, config }: { d: Home; config: Config }) {
           tier: p.tier,
           price: p.price,
           slotsUsed: p.buyers.length,
-          slotsTotal: settings.packageLinkSlots,
+          slotsTotal: p.slots,
+          rewardPercent: p.rewardPercent,
         }))}
-        rewardPercent={settings.packageLinkRewardPercent}
         onBuyAnother={() => router.navigate('/packages')}
         onOpen={(id) => router.push({ pathname: '/package/[id]', params: { id } })}
       />

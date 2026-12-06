@@ -1,4 +1,4 @@
-import { Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import { Check, Gift } from 'lucide-react-native';
 
 import { Button, HexBadge } from '@/components/ui';
@@ -17,8 +17,14 @@ export type DailyRewardCardProps = {
   claimedDays: number[];
   /** False when the member has no active package (CLAUDE.md §4.6). */
   canClaim: boolean;
+  /** Earlier days of this week that can still be claimed (admin rule, §4.6). */
+  missedClaimable?: number[];
+  /** Mon–Sun amounts, to show what a missed day pays. */
+  dayAmounts?: string[];
   claiming?: boolean;
   onClaim?: () => void;
+  /** Claim an earlier day of this week (0 = Monday). */
+  onClaimDay?: (day: number) => void;
 };
 
 export function DailyRewardCard({
@@ -28,8 +34,11 @@ export function DailyRewardCard({
   claimedToday,
   claimedDays,
   canClaim,
+  missedClaimable = [],
+  dayAmounts,
   claiming,
   onClaim,
+  onClaimDay,
 }: DailyRewardCardProps) {
   const days = DAYS_SHORT;
 
@@ -50,29 +59,39 @@ export function DailyRewardCard({
         {days.map((d, i) => {
           const done = claimedDays.includes(i);
           const today = i === todayIndex && !claimedToday;
+          // A missed day that can still be claimed: tap it (§4.6).
+          const missed = missedClaimable.includes(i);
           return (
-            <View
+            <Pressable
               key={d}
-              className="items-center gap-1.5"
-              accessible
-              accessibilityLabel={`${d}: ${done ? 'claimed' : today ? 'ready to claim' : i < todayIndex ? 'not claimed' : 'coming'}`}
+              className="items-center gap-1.5 active:opacity-70"
+              disabled={!missed || claiming}
+              onPress={() => onClaimDay?.(i)}
+              accessibilityRole={missed ? 'button' : undefined}
+              accessibilityLabel={`${d}: ${done ? 'claimed' : today ? 'ready to claim' : missed ? `missed, tap to claim ${dayAmounts?.[i] ?? ''}` : i < todayIndex ? 'not claimed' : 'coming'}`}
             >
               {/* A claimed day gets a check mark on the gold hexagon. */}
-              <HexBadge tone={done || today ? 'gold' : 'blue'} variant={done ? 'filled' : today ? 'outline' : 'empty'} size={34}>
+              <HexBadge tone={done || today || missed ? 'gold' : 'blue'} variant={done ? 'filled' : today || missed ? 'outline' : 'empty'} size={34}>
                 {done ? <Check size={17} color={colors.bg} strokeWidth={3.2} /> : null}
               </HexBadge>
               <Text
                 className={cn(
                   'text-xs',
-                  done || today ? 'font-sans-semibold text-gold' : 'font-sans text-muted',
+                  done || today || missed ? 'font-sans-semibold text-gold' : 'font-sans text-muted',
                 )}
               >
                 {d}
               </Text>
-            </View>
+            </Pressable>
           );
         })}
       </View>
+
+      {missedClaimable.length > 0 ? (
+        <Text className="mt-3 text-center font-sans text-xs text-gold">
+          {format(missedClaimable.length === 1 ? 'You missed 1 day this week. Tap it to claim it.' : 'You missed {count} days this week. Tap a day to claim it.', { count: missedClaimable.length })}
+        </Text>
+      ) : null}
 
       <Button
         label={claimedToday ? 'Claimed today · come back tomorrow' : canClaim ? format('Claim today’s reward · {amount}', { amount: dailyAmount }) : 'Buy a package to claim daily rewards'}

@@ -98,6 +98,8 @@ function WithdrawBody({ available, config, profile }: { available: bigint; confi
               );
             case 'EMAIL_NOT_CONFIRMED':
               return setPinError('Confirm your email first');
+            case 'METHOD_OFF':
+              return setPinError(format('Withdrawals to {method} are not available now. Change your withdrawal number in Profile.', { method: String(e.details.method ?? 'this method') }));
             case 'BELOW_MINIMUM':
               setStep('amount');
               return setError(format('The minimum withdrawal is {amount}.', { amount: formatUsd(minimum) }));
@@ -279,7 +281,7 @@ function WithdrawBody({ available, config, profile }: { available: bigint; confi
           </View>
 
           {/* Admin-editable setting in the real app (CLAUDE.md §4.7). */}
-          <NoticeBox tone="warning" title="Withdrawals are reviewed and sent within 24 hours. You’ll get a notification with the reference." />
+          <NoticeBox tone="warning" title={config.notes.withdraw} />
 
           {step === 'pin' && (
             <Input

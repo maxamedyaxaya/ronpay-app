@@ -21,8 +21,9 @@ export default function WithdrawNumberScreen() {
 function NumberForm({ profile, config }: { profile: Profile; config: Config }) {
   const router = useRouter();
   const save = useSetWithdrawNumber();
-  const methods = config.depositAccounts.mobile;
-  const current = methods.find((m) => m.name === profile.withdrawMethod)?.key ?? methods[0].key;
+  // The admin's list of methods members can be paid to (§4.7).
+  const methods = config.withdrawMethods;
+  const current = methods.find((m) => m.name === profile.withdrawMethod)?.key ?? methods[0]?.key ?? '';
 
   const [method, setMethod] = useState<MobileMethod>(current);
   const [number, setNumber] = useState(profile.withdrawNumber ?? '');

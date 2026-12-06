@@ -6,7 +6,8 @@ import { useRouter } from 'expo-router';
 import { BackHeader, Button, CopyRow, Input, NoticeBox, QueryState, Select } from '@/components/ui';
 import { isApiError, type DepositAccounts } from '@/lib/api';
 import { useConfig, useIdempotencyKey, useSubmitDeposit } from '@/lib/api/hooks';
-import { parseUsd } from '@/lib/money';
+import { format } from '@/lib/format';
+import { formatUsd, parseUsd } from '@/lib/money';
 
 /** One list for every method: `mobile:zaad`, `bank:salaam`, … */
 type MethodKey = `mobile:${string}` | `bank:${string}`;
@@ -17,12 +18,12 @@ export default function DepositScreen() {
   const config = useConfig();
   return (
     <SafeAreaView className="flex-1 bg-bg" edges={['top', 'bottom']}>
-      <QueryState query={config}>{(c) => <DepositBody accounts={c.depositAccounts} />}</QueryState>
+      <QueryState query={config}>{(c) => <DepositBody accounts={c.depositAccounts} minimum={c.deposit.minimum} note={c.notes.deposit} />}</QueryState>
     </SafeAreaView>
   );
 }
 
-function DepositBody({ accounts }: { accounts: DepositAccounts }) {
+function DepositBody({ accounts, minimum, note }: { accounts: DepositAccounts; minimum: bigint; note: string }) {
   const router = useRouter();
   const submitDeposit = useSubmitDeposit();
   const key = useIdempotencyKey();
@@ -43,13 +44,13 @@ function DepositBody({ accounts }: { accounts: DepositAccounts }) {
   function submit() {
     const units = parseUsd(amount);
     const next = {
-      amount: units ? undefined : 'Enter an amount, for example 25.00',
+      amount: !units ? 'Enter an amount, for example 25.00' : units < minimum ? format('The minimum deposit is {amount}.', { amount: formatUsd(minimum) }) : undefined,
       payer: payer.trim() ? undefined : 'Enter the number or name you paid from',
       payerAccount: kind === 'bank' && payerAccount.replace(/s/g, '').length < 4 ? 'Enter the account number you paid from' : undefined,
       reference: reference.trim() ? undefined : 'Enter the transaction reference',
     };
     setErrors(next);
-    if (!units || next.payer || next.payerAccount || next.reference) return;
+    if (!units || next.amount || next.payer || next.payerAccount || next.reference) return;
     submitDeposit.mutate(
       { req: { method, amount: units, payer, payerAccount: kind === 'bank' ? payerAccount : undefined, reference }, key: key.get() },
       {
@@ -61,6 +62,7 @@ function DepositBody({ accounts }: { accounts: DepositAccounts }) {
         onError: (e) => {
           key.renew();
           if (isApiError(e) && e.code === 'DUPLICATE_REFERENCE') setErrors({ reference: 'This reference was already sent. Check your wallet history.' });
+          if (isApiError(e) && e.code === 'BELOW_MINIMUM') setErrors({ amount: format('The minimum deposit is {amount}.', { amount: formatUsd((e.details.minimum as bigint) ?? minimum) }) });
         },
       },
     );
@@ -114,6 +116,7 @@ function DepositBody({ accounts }: { accounts: DepositAccounts }) {
               onChangeText={setAmount}
               keyboardType="decimal-pad"
               placeholder="25.00"
+              hint={format('Minimum {amount}', { amount: formatUsd(minimum) })}
               error={errors.amount}
             />
             <Input
@@ -149,9 +152,9 @@ function DepositBody({ accounts }: { accounts: DepositAccounts }) {
             error={errors.reference}
           />
 
-          {/* Admin-editable setting in the real app (CLAUDE.md §4.3). */}
-          <NoticeBox tone="warning" title="Deposits are confirmed in less than 30 minutes after our team checks your payment." />
-          {submitDeposit.isError && !(isApiError(submitDeposit.error) && submitDeposit.error.code === 'DUPLICATE_REFERENCE') ? (
+          {/* The admin's message (CLAUDE.md §4.3). */}
+          <NoticeBox tone="warning" title={note} />
+          {submitDeposit.isError && !(isApiError(submitDeposit.error) && (submitDeposit.error.code === 'DUPLICATE_REFERENCE' || submitDeposit.error.code === 'BELOW_MINIMUM')) ? (
             <NoticeBox tone="danger" title="Something went wrong. Please try again." />
           ) : null}
         </ScrollView>

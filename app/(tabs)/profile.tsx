@@ -25,7 +25,10 @@ const SOCIAL: { key: SocialNetwork; name: string }[] = [
 export default function ProfileScreen() {
   const router = useRouter();
   const p = useProfile().data;
-  const settings = useConfig().data?.settings;
+  const config = useConfig().data;
+  const settings = config?.settings;
+  // Hidden while the admin has the leaderboard switched off.
+  const leaderboardOn = config?.features.leaderboard ?? true;
   const update = useUpdateProfile();
   const signOut = useAuth((a) => a.signOut);
   const [busy, setBusy] = useState(false);
@@ -76,7 +79,9 @@ export default function ProfileScreen() {
             subtitle="Money events always notify"
             value={p?.pushEnabled ?? true}
             onValueChange={(v) => update.mutate({ pushEnabled: v })}
+            divider={leaderboardOn}
           />
+          {leaderboardOn ? (
           <ToggleRow
             title="Use nickname on leaderboard"
             subtitle="Hide your real name"
@@ -85,6 +90,7 @@ export default function ProfileScreen() {
             onValueChange={(v) => (v && !p?.nickname ? router.push('/account/details') : update.mutate({ useNickname: v }))}
             divider={false}
           />
+          ) : null}
         </ListGroup>
 
         <ListGroup title="Help">

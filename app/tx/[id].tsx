@@ -7,7 +7,7 @@ import { Check, Clock, FlaskConical, Share2, X, type LucideIcon } from 'lucide-r
 import { BackHeader, Button, CopyRow, NoticeBox, QueryState } from '@/components/ui';
 import { txLook, useTxText } from '@/components/wallet/TxRow';
 import type { Tx, TxStatus } from '@/lib/api';
-import { useDevAdminAction, useTransaction } from '@/lib/api/hooks';
+import { useConfig, useDevAdminAction, useTransaction } from '@/lib/api/hooks';
 import { cn } from '@/lib/cn';
 import { shortDate, timeOf } from '@/lib/dates';
 import { formatUsd } from '@/lib/money';
@@ -76,6 +76,7 @@ function Row({ label, value, strong, tone, divider = true }: { label: string; va
 
 function Receipt({ tx: t, fresh }: { tx: Tx; fresh: boolean }) {
   const router = useRouter();
+  const notes = useConfig().data?.notes;
   const { title } = useTxText()(t);
   const s = statusLook[t.status];
   const look = txLook[t.kind];
@@ -146,11 +147,11 @@ function Receipt({ tx: t, fresh }: { tx: Tx; fresh: boolean }) {
           <CopyRow label="Transaction ID" value={t.id.toUpperCase()} mono divider={false} />
         </View>
 
-        {t.status === 'pending' && isDeposit ? (
-          <NoticeBox tone="warning" title="Deposits are confirmed in less than 30 minutes after our team checks your payment." />
+        {t.status === 'pending' && isDeposit && notes ? (
+          <NoticeBox tone="warning" title={notes.deposit} />
         ) : null}
-        {(t.status === 'pending' || t.status === 'approved') && isWithdrawal ? (
-          <NoticeBox tone="warning" title="Withdrawals are reviewed and sent within 24 hours. You’ll get a notification with the reference." />
+        {(t.status === 'pending' || t.status === 'approved') && isWithdrawal && notes ? (
+          <NoticeBox tone="warning" title={notes.withdraw} />
         ) : null}
         {t.status === 'rejected' && isWithdrawal ? (
           <NoticeBox tone="info" title="The full amount is back in your wallet." />

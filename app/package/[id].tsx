@@ -19,7 +19,7 @@ import {
   QueryState,
 } from "@/components/ui";
 import { isApiError, type OwnedPackage } from '@/lib/api';
-import { usePackage } from '@/lib/api/hooks';
+import { useMyInviteCode, usePackage } from '@/lib/api/hooks';
 import { shortDate } from '@/lib/dates';
 import { cn } from '@/lib/cn';
 import { formatUsd, percentOf } from '@/lib/money';
@@ -67,6 +67,8 @@ export default function PackageDetailScreen() {
 
 function PackageBody({ p }: { p: OwnedPackage }) {
   const router = useRouter();
+  // Buyers can type this code at checkout instead of opening the link (§4.5.2).
+  const code = useMyInviteCode().data;
   const { width: screen } = useWindowDimensions();
   // This link keeps the % and slots it was bought with (§4.5.2).
   const { rewardPercent: percent, slots: total } = p;
@@ -143,9 +145,10 @@ function PackageBody({ p }: { p: OwnedPackage }) {
               Your package link
             </Text>
             <Text className="font-sans text-[13px] text-muted">
-              {format('When someone buys {tier} through this link, you earn {amount}.', { tier, amount: formatUsd(perSale) })}
+              {format('When someone buys {tier} through this link or with your code, you earn {amount}.', { tier, amount: formatUsd(perSale) })}
             </Text>
           </View>
+          {code ? <CopyRow label="Code" value={code} mono divider={false} /> : null}
           <CopyRow
             label="Link"
             value={p.url.replace("https://", "")}

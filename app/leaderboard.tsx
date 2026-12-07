@@ -2,9 +2,9 @@ import { useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { BackHeader, HexBadge, QueryState, Segmented } from '@/components/ui';
+import { BackHeader, HexBadge, NoticeBox, QueryState, Segmented } from '@/components/ui';
 import type { Leader, Leaderboard, LeaderPeriod } from '@/lib/api';
-import { useLeaderboard, useProfile } from '@/lib/api/hooks';
+import { useConfig, useLeaderboard, useProfile } from '@/lib/api/hooks';
 import { cn } from '@/lib/cn';
 import { formatUsd } from '@/lib/money';
 import type { TierKey } from '@/lib/theme';
@@ -69,29 +69,52 @@ function Podium({ l }: { l: Leader }) {
   );
 }
 
-// Design reference: docs/RoonPay-UI-Design-v1.1.pdf, page 11 (right).
-export default function LeaderboardScreen() {
-  const [period, setPeriod] = useState<LeaderPeriod>('month');
-  const query = useLeaderboard(period);
-  const initials = useProfile().data?.initials ?? '';
+const PERIODS: { key: LeaderPeriod; label: string }[] = [
+  { key: 'today', label: 'Today' },
+  { key: 'week', label: 'Week' },
+  { key: 'month', label: 'Month' },
+  { key: 'all', label: 'All time' },
+];
 
+// Design reference: docs/RoonPay-UI-Design-v1.1.pdf, page 11 (right).
+// Only the periods the admin switched on are shown (CLAUDE.md §4.8).
+export default function LeaderboardScreen() {
+  const config = useConfig();
   return (
     <SafeAreaView className="flex-1 bg-bg" edges={['top', 'bottom']}>
+      <QueryState query={config}>
+        {(c) => {
+          const shown = c.features.leaderboard ? PERIODS.filter((p) => c.leaderboardPeriods.includes(p.key)) : [];
+          if (shown.length === 0) {
+            return (
+              <View className="gap-4 px-4 pt-3">
+                <BackHeader title="Leaderboard" />
+                <NoticeBox tone="info" title="The leaderboard is not available right now." />
+              </View>
+            );
+          }
+          return <Periods shown={shown} />;
+        }}
+      </QueryState>
+    </SafeAreaView>
+  );
+}
+
+function Periods({ shown }: { shown: typeof PERIODS }) {
+  // Start on "Month" when it is shown, else the first period the admin allows.
+  const [period, setPeriod] = useState<LeaderPeriod>(shown.some((p) => p.key === 'month') ? 'month' : shown[0].key);
+  // If the admin hides the chosen period while the screen is open, fall back to the first one.
+  const current = shown.some((p) => p.key === period) ? period : shown[0].key;
+  const query = useLeaderboard(current);
+  const initials = useProfile().data?.initials ?? '';
+  return (
+    <>
       <View className="gap-4 px-4 pt-3">
         <BackHeader title="Leaderboard" subtitle="Ranked by friends invited from your link" />
-        <Segmented<LeaderPeriod>
-          value={period}
-          onChange={setPeriod}
-          options={[
-            { key: 'today', label: 'Today' },
-            { key: 'week', label: 'Week' },
-            { key: 'month', label: 'Month' },
-            { key: 'all', label: 'All time' },
-          ]}
-        />
+        {shown.length > 1 ? <Segmented<LeaderPeriod> value={current} onChange={setPeriod} options={shown} /> : null}
       </View>
       <QueryState query={query}>{(board) => <Board board={board} initials={initials} />}</QueryState>
-    </SafeAreaView>
+    </>
   );
 }
 

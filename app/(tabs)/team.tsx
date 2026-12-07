@@ -6,7 +6,7 @@ import { ChevronRight, DollarSign, Hexagon, Share2, Trophy, UserCheck, UserPlus 
 
 import { Button, CopyRow, HexBadge, IconButton, Pill, QueryState, ScreenHeader, Segmented, SlotBar, StatBox } from '@/components/ui';
 import type { OwnedPackage, Team, TeamMember } from '@/lib/api';
-import { both, useMyInviteCode, usePackages, useTeam } from '@/lib/api/hooks';
+import { both, useMyInviteCode, usePackages, useTeam, useConfig } from '@/lib/api/hooks';
 import { shareInvite } from '@/lib/invite';
 import { shortDate } from '@/lib/dates';
 import { cn } from '@/lib/cn';
@@ -82,6 +82,8 @@ function TeamBody({ team, owned: allOwned }: { team: Team; owned: OwnedPackage[]
   );
   const rank = team.rank;
   const inviteCode = useMyInviteCode().data;
+  // Invite links point at the member website the API names (config.siteUrl).
+  const siteUrl = useConfig().data?.siteUrl;
 
   const boughtCount = team.members.filter((m) => m.tier).length;
   const earned = team.members.reduce((sum, m) => sum + m.reward, 0n);
@@ -114,7 +116,7 @@ function TeamBody({ team, owned: allOwned }: { team: Team; owned: OwnedPackage[]
           <View className="rounded-3xl border border-border bg-surface px-4 pb-4 pt-1">
             <CopyRow label="Your invite code" value={inviteCode} mono divider={false} />
             <Text className="mb-3 font-sans text-xs text-muted">Friends can type this code when they create an account, or open your link.</Text>
-            <Button label="Share invite" icon={Share2} size="sm" onPress={() => void shareInvite(inviteCode)} />
+            <Button label="Share invite" icon={Share2} size="sm" onPress={() => void shareInvite(inviteCode, siteUrl)} />
           </View>
         ) : null}
 

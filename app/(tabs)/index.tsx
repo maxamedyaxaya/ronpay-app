@@ -120,7 +120,7 @@ function HomeBody({ d, config }: { d: Home; config: Config }) {
       <InviteCard
         reward={formatUsd(settings.inviteReward)}
         code={inviteCode}
-        onShare={inviteCode ? () => void shareInvite(inviteCode) : undefined}
+        onShare={inviteCode ? () => void shareInvite(inviteCode, config.siteUrl) : undefined}
         onMyTeam={() => router.navigate('/team')}
       />
 

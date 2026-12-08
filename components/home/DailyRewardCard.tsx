@@ -94,7 +94,7 @@ export function DailyRewardCard({
       ) : null}
 
       <Button
-        label={claimedToday ? 'Claimed today · come back tomorrow' : canClaim ? format('Claim today’s reward · {amount}', { amount: dailyAmount }) : 'Buy a package to claim daily rewards'}
+        label={claimedToday ? 'Claimed today · come back tomorrow' : canClaim ? format('Claim today’s reward · {amount}', { amount: dailyAmount }) : 'No reward today'}
         variant="gold"
         disabled={claimedToday || !canClaim}
         loading={claiming}

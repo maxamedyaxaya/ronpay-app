@@ -50,7 +50,14 @@ function NumberForm({ profile, config }: { profile: Profile; config: Config }) {
       { method, number, pin },
       {
         // Back to where the member came from (Withdraw or Profile), which shows the new number (owner's request, Dec 2026).
-        onSuccess: () => (router.canGoBack() ? router.back() : router.replace('/profile')),
+        // The PIN is cleared first, so it's never filled in when the page is opened again.
+        onSuccess: () => {
+          setPin('');
+          setErrors({});
+          save.reset();
+          if (router.canGoBack()) router.back();
+          else router.replace('/profile');
+        },
         onError: (e) => {
           setPin('');
           setErrors({ pin: pinErrorText(e) ?? 'Something went wrong. Please try again.' });

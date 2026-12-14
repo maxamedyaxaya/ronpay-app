@@ -110,7 +110,7 @@ function Periods({ shown }: { shown: typeof PERIODS }) {
   return (
     <>
       <View className="gap-4 px-4 pt-3">
-        <BackHeader title="Leaderboard" subtitle="Ranked by friends invited from your link" />
+        <BackHeader title="Leaderboard" subtitle="Ranked by invited friends who bought a package" />
         {shown.length > 1 ? <Segmented<LeaderPeriod> value={current} onChange={setPeriod} options={shown} /> : null}
       </View>
       <QueryState query={query}>{(board) => <Board board={board} initials={initials} />}</QueryState>

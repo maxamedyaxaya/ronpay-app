@@ -37,7 +37,7 @@ export type PackageCardProps = {
   maxTotal?: { label: string; value: string };
   /** Label for the Active pill; omit to hide it. */
   activeLabel?: string;
-  /** Owned variant: a tier the member doesn't own yet. Shows this label as a Buy pill and dims the card. */
+  /** Owned variant: a tier the member doesn't own yet. Shows this label as a Buy pill (same tier colours). */
   buyLabel?: string;
   /** Owned variant: package-link slots (CLAUDE.md §4.5.2). */
   slots?: { used: number; total: number; label: string; status: string };
@@ -160,7 +160,7 @@ export function PackageCard({
         accessibilityLabel={a11y}
         // Size comes from the slider width at runtime, so it can't be a className.
         style={{ width, height: ownedCardHeight(width) }}
-        className={cn('overflow-hidden rounded-3xl border bg-surface active:opacity-90', buyLabel ? 'border-border' : tierClass[tier].border, className)}
+        className={cn('overflow-hidden rounded-3xl border bg-surface active:opacity-90', tierClass[tier].border, className)}
       >
         {/* Tier-colored light from the top-left fading into the card. */}
         <LinearGradient
@@ -180,7 +180,7 @@ export function PackageCard({
         </View>
         {width ? <Shine width={width} /> : null}
 
-        <View className={cn('flex-1 justify-between p-4', buyLabel && 'opacity-70')}>
+        <View className="flex-1 justify-between p-4">
           <View className="flex-row items-center gap-3">
             <View className="h-11 w-11 items-center justify-center">
               <View className="absolute -left-6 -top-6" pointerEvents="none">

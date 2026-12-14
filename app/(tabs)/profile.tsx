@@ -27,8 +27,6 @@ export default function ProfileScreen() {
   const p = useProfile().data;
   const config = useConfig().data;
   const settings = config?.settings;
-  // Hidden while the admin has the leaderboard switched off.
-  const leaderboardOn = config?.features.leaderboard ?? true;
   const update = useUpdateProfile();
   const signOut = useAuth((a) => a.signOut);
   const [busy, setBusy] = useState(false);
@@ -59,7 +57,7 @@ export default function ProfileScreen() {
         <EmailBanner />
 
         <ListGroup title="Account & security">
-          <ListRow title="Personal details" subtitle={p?.nickname ? `Nickname: ${p.nickname}` : undefined} onPress={() => router.push('/account/details')} />
+          <ListRow title="Personal details" onPress={() => router.push('/account/details')} />
           <ListRow
             title="Withdrawal number"
             subtitle={p ? (p.withdrawNumber ? `${p.withdrawMethod} · ${p.withdrawNumber}` : 'Not added yet') : undefined}
@@ -79,18 +77,8 @@ export default function ProfileScreen() {
             subtitle="Money events always notify"
             value={p?.pushEnabled ?? true}
             onValueChange={(v) => update.mutate({ pushEnabled: v })}
-            divider={leaderboardOn}
-          />
-          {leaderboardOn ? (
-          <ToggleRow
-            title="Use nickname on leaderboard"
-            subtitle="Hide your real name"
-            value={p?.useNickname ?? false}
-            // No nickname yet: open Personal details to choose one first.
-            onValueChange={(v) => (v && !p?.nickname ? router.push('/account/details') : update.mutate({ useNickname: v }))}
             divider={false}
           />
-          ) : null}
         </ListGroup>
 
         <ListGroup title="Help">

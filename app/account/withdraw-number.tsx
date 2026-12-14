@@ -7,6 +7,7 @@ import { Button, Input, NoticeBox, QueryState, Select } from '@/components/ui';
 import type { Config, MobileMethod, Profile } from '@/lib/api';
 import { both, useConfig, useProfile, useSetWithdrawNumber } from '@/lib/api/hooks';
 import { pinErrorText } from '@/lib/pin-errors';
+import { phonePlaceholder } from '@/lib/labels';
 
 /**
  * Profile → Withdrawal number (CLAUDE.md §4.7: paid to mobile money, to the member's chosen number).
@@ -81,7 +82,7 @@ function NumberForm({ profile, config }: { profile: Profile; config: Config }) {
         icon={Phone}
         value={number}
         onChangeText={setNumber}
-        placeholder="e.g. 063 412 7781"
+        placeholder={phonePlaceholder(methods.find((x) => x.key === method)?.name)}
         keyboardType="phone-pad"
         autoComplete="tel"
         textContentType="telephoneNumber"

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Animated, Easing, Pressable, StyleSheet, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Check } from 'lucide-react-native';
+import { Check, Plus } from 'lucide-react-native';
 import Svg, { Circle, Defs, RadialGradient, Stop } from 'react-native-svg';
 
 import { cn } from '@/lib/cn';
@@ -37,6 +37,8 @@ export type PackageCardProps = {
   maxTotal?: { label: string; value: string };
   /** Label for the Active pill; omit to hide it. */
   activeLabel?: string;
+  /** Owned variant: a tier the member doesn't own yet. Shows this label as a Buy pill and dims the card. */
+  buyLabel?: string;
   /** Owned variant: package-link slots (CLAUDE.md §4.5.2). */
   slots?: { used: number; total: number; label: string; status: string };
   selected?: boolean;
@@ -126,6 +128,7 @@ export function PackageCard({
   maxTotal,
   priceLabel,
   activeLabel,
+  buyLabel,
   slots,
   selected = false,
   details,
@@ -144,6 +147,7 @@ export function PackageCard({
       reward && `${reward.label} ${reward.value}`,
       maxTotal && `${maxTotal.label} ${maxTotal.value}`,
       activeLabel,
+      buyLabel,
     ]
       .filter(Boolean)
       .join(', ');
@@ -156,7 +160,7 @@ export function PackageCard({
         accessibilityLabel={a11y}
         // Size comes from the slider width at runtime, so it can't be a className.
         style={{ width, height: ownedCardHeight(width) }}
-        className={cn('overflow-hidden rounded-3xl border bg-surface active:opacity-90', tierClass[tier].border, className)}
+        className={cn('overflow-hidden rounded-3xl border bg-surface active:opacity-90', buyLabel ? 'border-border' : tierClass[tier].border, className)}
       >
         {/* Tier-colored light from the top-left fading into the card. */}
         <LinearGradient
@@ -176,7 +180,7 @@ export function PackageCard({
         </View>
         {width ? <Shine width={width} /> : null}
 
-        <View className="flex-1 justify-between p-4">
+        <View className={cn('flex-1 justify-between p-4', buyLabel && 'opacity-70')}>
           <View className="flex-row items-center gap-3">
             <View className="h-11 w-11 items-center justify-center">
               <View className="absolute -left-6 -top-6" pointerEvents="none">
@@ -191,6 +195,12 @@ export function PackageCard({
               <View className="flex-row items-center gap-1.5 self-start rounded-full border border-success/30 bg-bg px-2.5 py-1">
                 <View className="h-1.5 w-1.5 rounded-full bg-success" />
                 <Text className="font-sans-semibold text-xs text-success">{activeLabel}</Text>
+              </View>
+            )}
+            {buyLabel && (
+              <View className="flex-row items-center gap-1 self-start rounded-full bg-primary px-3 py-1">
+                <Plus size={13} color={colors.white} strokeWidth={2.6} />
+                <Text className="font-sans-bold text-xs text-white">{buyLabel}</Text>
               </View>
             )}
           </View>

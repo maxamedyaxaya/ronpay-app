@@ -56,7 +56,6 @@ function HomeBody({ d, config }: { d: Home; config: Config }) {
       <BalanceCard
         available={formatUsd(d.wallet.available)}
         totalEarned={formatUsd(d.wallet.totalEarned)}
-        pendingDeposits={formatUsd(d.wallet.pendingDeposits)}
         onDeposit={() => router.push('/deposit')}
         onHistory={() => router.navigate('/wallet')}
       />
@@ -113,6 +112,8 @@ function HomeBody({ d, config }: { d: Home; config: Config }) {
           slotsTotal: p.slots,
           rewardPercent: p.rewardPercent,
         }))}
+        available={config.catalog.filter((t) => !d.packages.some((p) => p.tier === t.tier))}
+        onBuy={(tier) => router.push({ pathname: '/checkout', params: { tier } })}
         onBuyAnother={() => router.navigate('/packages')}
         onOpen={(id) => router.push({ pathname: '/package/[id]', params: { id } })}
       />

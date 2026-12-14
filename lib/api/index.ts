@@ -56,8 +56,6 @@ export const authApi = {
   getCodeOwner: mockAuth.getCodeOwner,
   /** Forgot PIN: set a new one with the account password. */
   resetPin: mockAuth.resetPin,
-  /** Development only: last code the pretend server sent (null in release builds). */
-  devGetCode: mockAuth.devGetCode,
 };
 
 export * from './errors';

@@ -9,15 +9,17 @@ import { colors, withAlpha } from '@/lib/theme';
 export type BalanceCardProps = {
   available: string;
   totalEarned: string;
-  pendingDeposits: string;
   onDeposit?: () => void;
   onHistory?: () => void;
 };
 
 const HIDDEN = '••••';
 
-/** Blue → violet gradient card at the top of Home. */
-export function BalanceCard({ available, totalEarned, pendingDeposits, onDeposit, onHistory }: BalanceCardProps) {
+/**
+ * Blue → violet gradient card at the top of Home. Same height as the Wallet card (owner's request,
+ * Dec 2026): one line under the balance instead of the two small boxes.
+ */
+export function BalanceCard({ available, totalEarned, onDeposit, onHistory }: BalanceCardProps) {
   const [hidden, setHidden] = useState(false);
 
   return (
@@ -44,35 +46,25 @@ export function BalanceCard({ available, totalEarned, pendingDeposits, onDeposit
         <Pressable
           onPress={() => setHidden((h) => !h)}
           accessibilityRole="button"
-          className="min-h-touch justify-center"
-          hitSlop={6}
+          className="-my-2 justify-center"
+          // Small pill so the card stays as short as Wallet's; the touch area is still 44 px tall.
+          hitSlop={{ top: 12, bottom: 12, left: 8, right: 8 }}
         >
-          <View className="rounded-xl bg-white/15 px-3.5 py-1.5">
-            <Text className="font-sans-semibold text-[13px] text-white">{hidden ? 'Show' : 'Hide'}</Text>
+          <View className="rounded-lg bg-white/15 px-3 py-1">
+            <Text className="font-sans-semibold text-xs text-white">{hidden ? 'Show' : 'Hide'}</Text>
           </View>
         </Pressable>
       </View>
 
       <View
-        className="mt-2 flex-row items-end gap-1.5"
+        className="mt-1 flex-row items-end gap-1.5"
         accessible
         accessibilityLabel={`${'Available balance'}: ${hidden ? 'Hidden' : available}`}
       >
-        <Text className="font-sans-extrabold text-[44px] leading-[52px] text-white">{hidden ? HIDDEN : available}</Text>
+        <Text className="font-sans-extrabold text-[40px] leading-[48px] text-white">{hidden ? HIDDEN : available}</Text>
         <Text className="mb-2 font-sans-semibold text-sm text-white/85">USD</Text>
       </View>
-
-      <View className="mt-4 flex-row gap-3">
-        {[
-          { label: 'Total earned', value: totalEarned },
-          { label: 'Pending deposits', value: pendingDeposits },
-        ].map((item) => (
-          <View key={item.label} className="flex-1 rounded-2xl bg-bg/25 px-3.5 py-3">
-            <Text className="font-sans text-xs text-white/85">{item.label}</Text>
-            <Text className="mt-1 font-sans-bold text-[17px] text-white">{hidden ? HIDDEN : item.value}</Text>
-          </View>
-        ))}
-      </View>
+      <Text className="font-sans text-xs text-white/80">{`Total earned ${hidden ? HIDDEN : totalEarned}`}</Text>
 
       <View className="mt-5 flex-row gap-3">
         <Button label="Deposit" icon={Plus} variant="light" className="flex-1" onPress={onDeposit} />

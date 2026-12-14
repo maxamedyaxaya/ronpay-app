@@ -8,6 +8,7 @@ import { isApiError, type DepositAccounts } from '@/lib/api';
 import { useConfig, useIdempotencyKey, useSubmitDeposit } from '@/lib/api/hooks';
 import { format } from '@/lib/format';
 import { formatUsd, parseUsd } from '@/lib/money';
+import { phonePlaceholder } from '@/lib/labels';
 
 /** One list for every method: `mobile:zaad`, `bank:salaam`, … */
 type MethodKey = `mobile:${string}` | `bank:${string}`;
@@ -125,7 +126,7 @@ function DepositBody({ accounts, minimum, note }: { accounts: DepositAccounts; m
               value={payer}
               onChangeText={setPayer}
               keyboardType={kind === 'mobile' ? 'phone-pad' : 'default'}
-              placeholder={kind === 'mobile' ? '063 000 0000' : 'e.g. Maxamed Yaxaye'}
+              placeholder={kind === 'mobile' ? phonePlaceholder(m.name) : 'e.g. Maxamed Yaxaye'}
               error={errors.payer}
             />
           </View>

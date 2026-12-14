@@ -23,6 +23,10 @@ export type OwnedPackage = {
 
 export type PackageSliderProps = {
   packages: OwnedPackage[];
+  /** Tiers the member doesn't own yet, shown after their own packages with a Buy pill. */
+  available?: { tier: TierKey; price: bigint; rewardPercent: number; slots: number }[];
+  /** Opens checkout for a tier the member doesn't own. */
+  onBuy?: (tier: TierKey) => void;
   onBuyAnother?: () => void;
   /** Opens the package details screen. */
   onOpen?: (id: string) => void;
@@ -31,13 +35,16 @@ export type PackageSliderProps = {
 const GAP = 12;
 const SIDE = 16;
 
-/** Swipe between owned packages; the last card buys another one. */
-export function PackageSlider({ packages, onBuyAnother, onOpen }: PackageSliderProps) {
+/**
+ * Swipe between owned packages, then the tiers not bought yet (each opens checkout), so the
+ * section is never empty (owner's request, Dec 2026). The last card opens the Packages tab.
+ */
+export function PackageSlider({ packages, available = [], onBuy, onBuyAnother, onOpen }: PackageSliderProps) {
   const { width: screen } = useWindowDimensions();
   const cardWidth = Math.round((screen - SIDE * 2) * 0.82);
   const cardHeight = ownedCardHeight(cardWidth);
   const [page, setPage] = useState(0);
-  const count = packages.length + 1;
+  const count = packages.length + available.length + 1;
 
   return (
     <View>
@@ -75,6 +82,25 @@ export function PackageSlider({ packages, onBuyAnother, onOpen }: PackageSliderP
                     ? 'Full'
                     : format('{count} left', { count: p.slotsTotal - p.slotsUsed }),
               }}
+            />
+          );
+        })}
+        {available.map((p) => {
+          const perReferral = percentOf(p.price, p.rewardPercent);
+          return (
+            <PackageCard
+              key={p.tier}
+              variant="owned"
+              width={cardWidth}
+              tier={p.tier}
+              name={TIER_NAMES[p.tier]}
+              price={formatUsd(p.price, { whole: true })}
+              priceLabel="Price"
+              reward={{ label: 'Per referral', value: formatUsd(perReferral) }}
+              maxTotal={{ label: 'Up to', value: formatUsd(perReferral * BigInt(p.slots)) }}
+              buyLabel="Buy"
+              onPress={onBuy ? () => onBuy(p.tier) : undefined}
+              slots={{ used: 0, total: p.slots, label: 'Package link slots', status: 'Not bought yet' }}
             />
           );
         })}

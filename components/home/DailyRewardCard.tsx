@@ -13,17 +13,17 @@ export type DailyRewardCardProps = {
   /** 0 = Monday … 6 = Sunday. */
   todayIndex: number;
   claimedToday: boolean;
-  /** Days of this week already claimed (0–6). */
+  /** Days of the member's current 7-day cycle already claimed (0 = Day 1 … 6 = Day 7). */
   claimedDays: number[];
   /** False when the member has no active package (CLAUDE.md §4.6). */
   canClaim: boolean;
-  /** Earlier days of this week that can still be claimed (admin rule, §4.6). */
+  /** Earlier days of this cycle that can still be claimed (admin rule, §4.6). */
   missedClaimable?: number[];
-  /** Mon–Sun amounts, to show what a missed day pays. */
+  /** Day 1 – Day 7 amounts, to show what a missed day pays. */
   dayAmounts?: string[];
   claiming?: boolean;
   onClaim?: () => void;
-  /** Claim an earlier day of this week (0 = Monday). */
+  /** Claim an earlier day of this cycle (0 = Day 1). */
   onClaimDay?: (day: number) => void;
 };
 
@@ -50,7 +50,7 @@ export function DailyRewardCard({
         </View>
         <View className="flex-1">
           <Text className="font-sans-bold text-[17px] text-ink">Daily reward</Text>
-          <Text className="font-sans text-[13px] text-muted">{format('This week’s reward · {amount}', { amount: weeklyTotal })}</Text>
+          <Text className="font-sans text-[13px] text-muted">{format('7-day reward · {amount}', { amount: weeklyTotal })}</Text>
         </View>
         <Text className="font-sans-bold text-sm text-ink">{format('Day {day} / 7', { day: todayIndex + 1 })}</Text>
       </View>
@@ -89,7 +89,7 @@ export function DailyRewardCard({
 
       {missedClaimable.length > 0 ? (
         <Text className="mt-3 text-center font-sans text-xs text-gold">
-          {format(missedClaimable.length === 1 ? 'You missed 1 day this week. Tap it to claim it.' : 'You missed {count} days this week. Tap a day to claim it.', { count: missedClaimable.length })}
+          {format(missedClaimable.length === 1 ? 'You missed 1 day. Tap it to claim it.' : 'You missed {count} days. Tap a day to claim it.', { count: missedClaimable.length })}
         </Text>
       ) : null}
 

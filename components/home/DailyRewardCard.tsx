@@ -1,5 +1,5 @@
 import { Pressable, Text, View } from 'react-native';
-import { Check, Gift } from 'lucide-react-native';
+import { Check, Gift, Plus } from 'lucide-react-native';
 
 import { Button, HexBadge } from '@/components/ui';
 import { cn } from '@/lib/cn';
@@ -70,27 +70,48 @@ export function DailyRewardCard({
               accessibilityRole={missed ? 'button' : undefined}
               accessibilityLabel={`${d}: ${done ? 'claimed' : today ? 'ready to claim' : missed ? `missed, tap to claim ${dayAmounts?.[i] ?? ''}` : i < todayIndex ? 'not claimed' : 'coming'}`}
             >
-              {/* A claimed day gets a check mark on the gold hexagon. */}
-              <HexBadge tone={done || today || missed ? 'gold' : 'blue'} variant={done ? 'filled' : today || missed ? 'outline' : 'empty'} size={34}>
-                {done ? <Check size={17} color={colors.bg} strokeWidth={3.2} /> : null}
-              </HexBadge>
+              {/* A claimed day gets a check mark on the gold hexagon; a missed day that can still be
+                  collected gets a plus and a dot, so it looks like something waiting to be taken. */}
+              <View>
+                <HexBadge tone={done || today || missed ? 'gold' : 'blue'} variant={done ? 'filled' : today || missed ? 'outline' : 'empty'} size={34}>
+                  {done ? <Check size={17} color={colors.bg} strokeWidth={3.2} /> : missed ? <Plus size={16} color={colors.gold} strokeWidth={3} /> : null}
+                </HexBadge>
+                {missed ? <View className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full border-2 border-surface bg-gold" /> : null}
+              </View>
               <Text
                 className={cn(
                   'text-xs',
                   done || today || missed ? 'font-sans-semibold text-gold' : 'font-sans text-muted',
                 )}
               >
-                {d}
+                {missed ? 'Collect' : d}
               </Text>
             </Pressable>
           );
         })}
       </View>
 
+      {/* A missed day that can still be collected (admin rule, §4.6): a clear button for the first one. */}
       {missedClaimable.length > 0 ? (
-        <Text className="mt-3 text-center font-sans text-xs text-gold">
-          {format(missedClaimable.length === 1 ? 'You missed 1 day. Tap it to claim it.' : 'You missed {count} days. Tap a day to claim it.', { count: missedClaimable.length })}
-        </Text>
+        <Pressable
+          onPress={() => onClaimDay?.(missedClaimable[0])}
+          disabled={claiming}
+          accessibilityRole="button"
+          className="mt-3 flex-row items-center gap-3 rounded-2xl border border-gold/40 bg-gold/10 px-3.5 py-2.5 active:opacity-80"
+        >
+          <Gift size={18} color={colors.gold} />
+          <View className="flex-1">
+            <Text className="font-sans-bold text-[13px] text-gold">
+              {missedClaimable.length === 1 ? 'You missed a day, it’s still yours' : format('You missed {count} days, they’re still yours', { count: missedClaimable.length })}
+            </Text>
+            <Text className="font-sans text-xs text-ink/80">
+              {format('{day} · {amount} waiting to be collected', { day: days[missedClaimable[0]], amount: dayAmounts?.[missedClaimable[0]] ?? '' })}
+            </Text>
+          </View>
+          <View className="rounded-full bg-gold px-3 py-1.5">
+            <Text className="font-sans-bold text-xs text-bg">Collect</Text>
+          </View>
+        </Pressable>
       ) : null}
 
       <Button

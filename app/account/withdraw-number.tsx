@@ -49,6 +49,8 @@ function NumberForm({ profile, config }: { profile: Profile; config: Config }) {
     save.mutate(
       { method, number, pin },
       {
+        // Stay on the form (owner's request, Dec 2026): a note says it's saved and the number can be changed again.
+        onSuccess: () => setPin(''),
         onError: (e) => {
           setPin('');
           setErrors({ pin: pinErrorText(e) ?? 'Something went wrong. Please try again.' });
@@ -57,13 +59,11 @@ function NumberForm({ profile, config }: { profile: Profile; config: Config }) {
     );
   }
 
-  if (save.isSuccess) {
-    return (
-      <FormScreen title="Withdrawal number" footer={<Button label="Done" fullWidth onPress={() => router.back()} />}>
-        <NoticeBox tone="success" title="Withdrawal number saved" body={`Withdrawals will now go to ${save.data.withdrawMethod} · ${save.data.withdrawNumber}.`} />
-      </FormScreen>
-    );
-  }
+  // Editing again hides the "saved" note.
+  const edit = <T,>(set: (v: T) => void) => (v: T) => {
+    if (save.isSuccess) save.reset();
+    set(v);
+  };
 
   return (
     <FormScreen
@@ -71,17 +71,20 @@ function NumberForm({ profile, config }: { profile: Profile; config: Config }) {
       subtitle="Where your withdrawals are sent"
       footer={<Button label="Save number" fullWidth loading={save.isPending} onPress={submit} />}
     >
+      {save.isSuccess ? (
+        <NoticeBox tone="success" title="Withdrawal number saved" body={`Withdrawals will now go to ${save.data.withdrawMethod} · ${save.data.withdrawNumber}.`} />
+      ) : null}
       <Select
         label="Mobile money"
         value={method}
         options={methods.map((m) => ({ key: m.key, label: m.name, badge: m.name.slice(0, 1) }))}
-        onChange={setMethod}
+        onChange={edit(setMethod)}
       />
       <Input
         label="Number"
         icon={Phone}
         value={number}
-        onChangeText={setNumber}
+        onChangeText={edit(setNumber)}
         placeholder={phonePlaceholder(methods.find((x) => x.key === method)?.name)}
         keyboardType="phone-pad"
         autoComplete="tel"
@@ -90,7 +93,7 @@ function NumberForm({ profile, config }: { profile: Profile; config: Config }) {
         hint="Use the number registered with this mobile money service, in your name."
         error={errors.number}
       />
-      <PinInput label="Transaction PIN" value={pin} onChange={setPin} error={errors.pin} hint="Confirm the change with your 4-digit PIN." />
+      <PinInput label="Transaction PIN" value={pin} onChange={edit(setPin)} error={errors.pin} hint="Confirm the change with your 4-digit PIN." />
     </FormScreen>
   );
 }

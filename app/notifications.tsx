@@ -19,6 +19,11 @@ const look: Record<NotificationKind, { icon: LucideIcon; tone: ActivityTone; tit
     title: 'New invite reward',
     body: '{name} joined from your link and bought a package. You earned {amount}.',
   },
+  inviteRewardLevel: {
+    icon: UserPlus, tone: 'success',
+    title: 'Team level reward',
+    body: 'Level {level}: {name}, invited by {via}, bought a package. You earned {amount}.',
+  },
   linkSale: {
     icon: Link2, tone: 'success',
     title: 'Package link sale',

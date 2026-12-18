@@ -5,7 +5,7 @@ import { useRouter } from 'expo-router';
 import { ChevronRight, DollarSign, Hexagon, Share2, Trophy, UserCheck, UserPlus } from 'lucide-react-native';
 
 import { Button, CopyRow, HexBadge, IconButton, Pill, QueryState, ScreenHeader, Segmented, SlotBar, StatBox } from '@/components/ui';
-import type { OwnedPackage, Team, TeamMember } from '@/lib/api';
+import type { OwnedPackage, Team, TeamLevel, TeamMember } from '@/lib/api';
 import { both, useMyInviteCode, usePackages, useTeam, useConfig } from '@/lib/api/hooks';
 import { shareInvite } from '@/lib/invite';
 import { shortDate } from '@/lib/dates';
@@ -72,6 +72,27 @@ export default function TeamScreen() {
   );
 }
 
+/** Referral levels (§4.5.1): people and money per level; a level that is off is dimmed. */
+function Levels({ levels }: { levels: TeamLevel[] }) {
+  return (
+    <View className="rounded-3xl border border-border bg-surface p-4">
+      <Text className="font-sans-bold text-[15px] text-ink">Your levels</Text>
+      <Text className="mt-0.5 font-sans text-xs text-muted">You earn when people in your levels buy their first package.</Text>
+      <View className="mt-3 flex-row gap-2">
+        {levels.map((l) => (
+          <View key={l.level} className={cn('flex-1 rounded-2xl border border-border bg-bg p-3', !l.on && 'opacity-50')}>
+            <Text className="font-sans-semibold text-xs text-muted">{format('Level {level}', { level: l.level })}</Text>
+            <Text className="mt-1 font-sans-bold text-lg text-ink">{String(l.people)}</Text>
+            <Text className="font-sans text-[11px] text-muted">{l.people === 1 ? 'person' : 'people'}</Text>
+            <Text className="mt-2 font-sans-bold text-sm text-success">{formatUsd(l.earned)}</Text>
+            <Text className="font-sans text-[11px] text-muted">{l.on ? format('{amount} each', { amount: formatUsd(l.amount) }) : 'Off'}</Text>
+          </View>
+        ))}
+      </View>
+    </View>
+  );
+}
+
 function TeamBody({ team, owned: allOwned }: { team: Team; owned: OwnedPackage[] }) {
   const router = useRouter();
   const [filter, setFilter] = useState<Filter>('all');
@@ -111,6 +132,8 @@ function TeamBody({ team, owned: allOwned }: { team: Team; owned: OwnedPackage[]
             tone="blue"
           />
         </View>
+
+        {team.levels ? <Levels levels={team.levels} /> : null}
 
         {inviteCode ? (
           <View className="rounded-3xl border border-border bg-surface px-4 pb-4 pt-1">

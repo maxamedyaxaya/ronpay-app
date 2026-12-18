@@ -74,7 +74,7 @@ function HomeBody({ d, config }: { d: Home; config: Config }) {
       </View>
 
       {/* Hidden while the admin has the daily reward switched off. */}
-      {d.daily.enabled ? (
+      {d.daily.enabled && !d.daily.finished ? (
       <DailyRewardCard
         weeklyTotal={formatUsd(d.daily.weeklyTotal)}
         dailyAmount={formatUsd(d.daily.dailyAmount)}

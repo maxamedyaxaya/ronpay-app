@@ -3,7 +3,7 @@ import { KeyboardAvoidingView, Platform, ScrollView, Text, View } from 'react-na
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 
-import { BackHeader, Button, CopyRow, Input, NoticeBox, QueryState, Select } from '@/components/ui';
+import { BackHeader, Button, CopyRow, Input, NoticeBox, PausedScreen, QueryState, Select } from '@/components/ui';
 import { isApiError, type DepositAccounts } from '@/lib/api';
 import { useConfig, useIdempotencyKey, useSubmitDeposit } from '@/lib/api/hooks';
 import { format } from '@/lib/format';
@@ -19,7 +19,16 @@ export default function DepositScreen() {
   const config = useConfig();
   return (
     <SafeAreaView className="flex-1 bg-bg" edges={['top', 'bottom']}>
-      <QueryState query={config}>{(c) => <DepositBody accounts={c.depositAccounts} minimum={c.deposit.minimum} note={c.notes.deposit} />}</QueryState>
+      <QueryState query={config}>
+        {(c) =>
+          // Paused by the admin (Settings): no form, only Contact admin.
+          c.features.deposits === false ? (
+            <PausedScreen title="Deposit" what="Deposits" whatsapp={c.settings.supportWhatsApp} />
+          ) : (
+            <DepositBody accounts={c.depositAccounts} minimum={c.deposit.minimum} note={c.notes.deposit} />
+          )
+        }
+      </QueryState>
     </SafeAreaView>
   );
 }

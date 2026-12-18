@@ -4,7 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { ChevronRight, Clock, Lock, Pencil } from 'lucide-react-native';
 
-import { BackHeader, Button, Input, NoticeBox, QueryState } from '@/components/ui';
+import { BackHeader, Button, Input, NoticeBox, PausedScreen, QueryState } from '@/components/ui';
 import { isApiError, type Config, type Profile } from '@/lib/api';
 import { both, useConfig, useIdempotencyKey, useProfile, useRequestWithdrawal, useWallet } from '@/lib/api/hooks';
 import { cn } from '@/lib/cn';
@@ -23,7 +23,14 @@ export default function WithdrawScreen() {
   return (
     <SafeAreaView className="flex-1 bg-bg" edges={['top', 'bottom']}>
       <QueryState query={both(both(wallet, config), profile)}>
-        {([[w, c], p]) => <WithdrawBody available={w.available} config={c} profile={p} />}
+        {([[w, c], p]) =>
+          // Paused by the admin (Settings): no form, only Contact admin.
+          c.features.withdrawals === false ? (
+            <PausedScreen title="Withdraw" what="Withdrawals" whatsapp={c.settings.supportWhatsApp} />
+          ) : (
+            <WithdrawBody available={w.available} config={c} profile={p} />
+          )
+        }
       </QueryState>
     </SafeAreaView>
   );

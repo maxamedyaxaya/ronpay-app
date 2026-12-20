@@ -4,7 +4,6 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { ExternalLink, LogOut } from 'lucide-react-native';
 
-import { EmailBanner } from '@/components/auth/EmailBanner';
 import { ListGroup, ListRow, ToggleRow } from '@/components/ui';
 import { authApi, type SocialNetwork } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
@@ -54,7 +53,6 @@ export default function ProfileScreen() {
           </View>
         </View>
 
-        <EmailBanner />
 
         <ListGroup title="Account & security">
           <ListRow title="Personal details" onPress={() => router.push('/account/details')} />

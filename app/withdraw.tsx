@@ -124,16 +124,6 @@ function WithdrawBody({ available, config, profile }: { available: bigint; confi
     );
   }
 
-  if (!profile.emailConfirmed) {
-    return (
-      <View className="flex-1 gap-4 px-4 pt-3">
-        <BackHeader title="Withdraw" />
-        <NoticeBox tone="warning" title="Confirm your email first" body="For your safety, withdrawals open after you confirm your email address. Check your inbox for the 6-digit code." />
-        <Button label="Confirm email" fullWidth onPress={() => router.push('/confirm-email')} />
-      </View>
-    );
-  }
-
   if (!method || !number) {
     return (
       <View className="flex-1 gap-4 px-4 pt-3">

@@ -1,6 +1,6 @@
 import '../global.css';
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Stack, useRouter } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
@@ -12,15 +12,24 @@ import {
   PlusJakartaSans_700Bold,
   PlusJakartaSans_800ExtraBold,
 } from '@expo-google-fonts/plus-jakarta-sans';
-import { QueryClientProvider } from '@tanstack/react-query';
+import { QueryClientProvider, useQuery } from '@tanstack/react-query';
 import { JetBrainsMono_400Regular, JetBrainsMono_700Bold } from '@expo-google-fonts/jetbrains-mono';
 
+import { api } from '@/lib/api';
 import { queryClient } from '@/lib/api/hooks';
 import { useAuth } from '@/lib/auth';
 
 void SplashScreen.preventAutoHideAsync();
 
 export default function RootLayout() {
+  return (
+    <QueryClientProvider client={queryClient}>
+      <Screens />
+    </QueryClientProvider>
+  );
+}
+
+function Screens() {
   const [fontsLoaded, fontError] = useFonts({
     PlusJakartaSans_400Regular,
     PlusJakartaSans_500Medium,
@@ -51,7 +60,14 @@ export default function RootLayout() {
     }
   }, [signedIn, status, router]);
 
-  const ready = (fontsLoaded || fontError !== null) && status !== 'loading';
+  // Until the email is confirmed, the only member screen is Confirm your email (CLAUDE.md §4.1).
+  const profile = useQuery({ queryKey: ['profile'], queryFn: api.getProfile, enabled: signedIn });
+  const member = signedIn && profile.data?.emailConfirmed === true;
+
+  // At start the splash screen stays until we know which screens are open, so nothing flashes.
+  const [started, setStarted] = useState(false);
+  const ready = (fontsLoaded || fontError !== null) && status !== 'loading' && (started || !signedIn || !profile.isPending);
+  if (ready && !started) setStarted(true);
 
   useEffect(() => {
     if (ready) void SplashScreen.hideAsync();
@@ -60,11 +76,11 @@ export default function RootLayout() {
   if (!ready) return null;
 
   return (
-    <QueryClientProvider client={queryClient}>
+    <>
       <StatusBar style="light" />
       <Stack screenOptions={{ headerShown: false }}>
-        {/* Member screens: only when logged in. Logged out, they redirect to Welcome. */}
-        <Stack.Protected guard={signedIn}>
+        {/* Member screens: only when logged in with a confirmed email. Logged out, they redirect to Welcome. */}
+        <Stack.Protected guard={member}>
           <Stack.Screen name="(tabs)" />
           <Stack.Screen name="checkout" />
           <Stack.Screen name="deposit" />
@@ -73,12 +89,15 @@ export default function RootLayout() {
           <Stack.Screen name="notifications" />
           <Stack.Screen name="package/[id]" />
           <Stack.Screen name="tx/[id]" />
-          <Stack.Screen name="confirm-email" />
           <Stack.Screen name="account/details" />
           <Stack.Screen name="account/withdraw-number" />
           <Stack.Screen name="account/pin" />
           <Stack.Screen name="account/report" />
           <Stack.Screen name="account/help" />
+        </Stack.Protected>
+        {/* Logged in, email not confirmed yet (or still checking). */}
+        <Stack.Protected guard={signedIn && !member}>
+          <Stack.Screen name="confirm-email" options={{ gestureEnabled: false }} />
         </Stack.Protected>
         {/* Welcome, sign-up, log-in, forgot password: only when logged out. */}
         <Stack.Protected guard={!signedIn}>
@@ -87,6 +106,6 @@ export default function RootLayout() {
         {/* Opening an invite link works either way. */}
         <Stack.Screen name="invite/[code]" />
       </Stack>
-    </QueryClientProvider>
+    </>
   );
 }

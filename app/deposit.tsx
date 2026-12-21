@@ -138,7 +138,7 @@ function DepositBody({ accounts, minimum, note }: { accounts: DepositAccounts; m
               value={payer}
               onChangeText={setPayer}
               keyboardType={kind === 'mobile' ? 'phone-pad' : 'default'}
-              placeholder={kind === 'mobile' ? phonePlaceholder(m.name) : 'e.g. Maxamed Yaxaye'}
+              placeholder={kind === 'mobile' ? phonePlaceholder(m.name) : 'Name on the bank account'}
               error={errors.payer}
             />
           </View>

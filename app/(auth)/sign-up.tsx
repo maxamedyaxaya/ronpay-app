@@ -89,7 +89,7 @@ export default function SignUpScreen() {
               icon={User}
               value={name}
               onChangeText={setName}
-              placeholder="e.g. Maxamed Yaxaye"
+              placeholder="Your full name"
               autoComplete="name"
               textContentType="name"
               autoCapitalize="words"
